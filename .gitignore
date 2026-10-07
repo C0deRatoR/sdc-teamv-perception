@@ -1,0 +1,8 @@
+*.pt
+*.onnx
+*_ncnn_model/
+recordings/
+calibration.json
+.venv/
+__pycache__/
+.pytest_cache/
