@@ -14,7 +14,7 @@ import cv2
 
 import config
 import hud
-from distance import load_focal_px, save_focal_px
+from distance import default_focal_px, load_focal_px, save_focal_px
 from pipeline import Pipeline
 
 WINDOW = "Team V perception"
@@ -51,7 +51,9 @@ def main() -> None:
         raise SystemExit(f"No frames from video source {args.source!r}")
     height, width = frame.shape[:2]
     calibration = Path(config.CALIBRATION_FILE)
-    pipeline = Pipeline(width, load_focal_px(calibration, width))
+    saved_focal = load_focal_px(calibration, width)
+    calibrated = saved_focal is not None
+    pipeline = Pipeline(width, saved_focal or default_focal_px(width))
     video_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     writer = new_writer(args.record, (width, height), video_fps) if args.record else None
 
@@ -71,7 +73,7 @@ def main() -> None:
         fps = 0.9 * fps + 0.1 / max(tick - last_tick, 1e-6) if fps else 1 / max(tick - last_tick, 1e-6)
         last_tick = tick
 
-        annotated = hud.draw(frame, result, fps=fps, calibrated=calibration.exists(), recording=writer is not None)
+        annotated = hud.draw(frame, result, fps=fps, calibrated=calibrated, recording=writer is not None)
         if writer:
             writer.write(annotated)
         cv2.imshow(WINDOW, annotated)
@@ -80,11 +82,11 @@ def main() -> None:
         if key == ord("q") or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
             break
         if key == ord("c"):
-            if pipeline.calibrate(result.detections):
+            ok_calibration, message = pipeline.calibrate(result.detections)
+            if ok_calibration:
                 save_focal_px(calibration, pipeline.focal_px)
-                print(f"Calibrated: focal length {pipeline.focal_px:.0f} px")
-            else:
-                print("Calibration needs a person in view")
+                calibrated = True
+            print(message)
         elif key == ord("r"):
             if writer:
                 writer.release()

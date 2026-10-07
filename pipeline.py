@@ -6,7 +6,14 @@ import numpy as np
 
 import config
 from detector import Detection, Detector
-from distance import calibrate_focal_px, estimate_distance, lateral_offset
+from distance import (
+    calibrate_focal_px,
+    centre_x,
+    estimate_distance,
+    implied_hfov_deg,
+    is_plausible_focal,
+    lateral_offset,
+)
 from policy import (
     CollisionAvoidance,
     Decision,
@@ -58,8 +65,9 @@ class Pipeline:
         measurements: dict[int, tuple[str, float, float]] = {}
         for d in detections:
             if d.label in config.OBSTACLE_SIZE_M and d.track_id is not None:
-                z = estimate_distance(d.box, d.label, self.focal_px)
-                measurements[d.track_id] = (d.label, lateral_offset(d.box, z, self.focal_px, self.frame_width), z)
+                z = estimate_distance(d.label, d.box, d.keypoints, self.focal_px)
+                x = lateral_offset(centre_x(d.box, d.keypoints), z, self.focal_px, self.frame_width)
+                measurements[d.track_id] = (d.label, x, z)
         obstacles = self.tracker.update(measurements, now)
 
         light_box = self._nearest_light_box(detections)
@@ -72,14 +80,21 @@ class Pipeline:
         decision = arbitrate(stalled, p07, p03, light, p16)
         return FrameResult(detections, obstacles, p07, p03, p16, light, light_box, stalled, decision)
 
-    def calibrate(self, detections: list[Detection]) -> bool:
-        """Sets the focal length from the largest person, standing at CALIBRATION_DISTANCE_M."""
+    def calibrate(self, detections: list[Detection]) -> tuple[bool, str]:
+        """Sets the focal length from the one person in view, standing at CALIBRATION_DISTANCE_M."""
         people = [d for d in detections if d.label == config.PEDESTRIAN_LABEL]
-        if not people:
-            return False
-        largest = max(people, key=lambda d: (d.box[2] - d.box[0]) * (d.box[3] - d.box[1]))
-        self.focal_px = calibrate_focal_px(largest.box, largest.label, config.CALIBRATION_DISTANCE_M)
-        return True
+        if len(people) != 1:
+            return False, f"Calibration needs exactly one person in view (saw {len(people)})"
+        person = people[0]
+        focal = calibrate_focal_px(person.label, person.box, person.keypoints, config.CALIBRATION_DISTANCE_M)
+        hfov = implied_hfov_deg(focal, self.frame_width)
+        if not is_plausible_focal(focal, self.frame_width):
+            return False, (
+                f"Calibration rejected: it implies a {hfov:.0f} deg field of view. "
+                f"Is the person really {config.CALIBRATION_DISTANCE_M:g} m away, with shoulders and hips visible?"
+            )
+        self.focal_px = focal
+        return True, f"Calibrated: focal length {focal:.0f} px ({hfov:.0f} deg field of view)"
 
     @staticmethod
     def _nearest_light_box(detections: list[Detection]) -> tuple[float, float, float, float] | None:

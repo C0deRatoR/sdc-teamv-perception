@@ -24,26 +24,27 @@ The YOLOv8n weights (`yolov8n.pt`, 6 MB) download automatically on the first run
 
 | Key | Action |
 |---|---|
-| `c` | Calibrate distance: one person stands exactly 2.0 m from the camera, press `c` (saved to `calibration.json`) |
+| `c` | Calibrate distance: exactly one person in view, standing 2.0 m from the camera with shoulders and hips visible (saved to `calibration.json`) |
 | `r` | Start / stop recording to `recordings/` |
 | `f` | Simulate a stalled detector (shows the failsafe stop) |
 | `q` | Quit |
 
-**Calibrate before every demo.** Distances are estimated from box size, so they are only as good as
-the calibration.
+Calibration is optional: without it the app assumes a typical 70° webcam. Calibrating tunes it to
+your camera and to the person demoing. A calibration that implies an impossible field of view
+(for example, the person wasn't really at 2 m) is rejected with a message instead of being saved.
 
 ## How it works
 
 ```
-camera ─▶ YOLOv8n + ByteTrack ─▶ distance from box size ─▶ Kalman filter per object ─▶ P07 / P03 / P16 / P17 ─▶ arbiter ─▶ GO / SLOW / STOP / STEER
+camera ─▶ YOLOv8n(-pose) + ByteTrack ─▶ distance from body/box size ─▶ Kalman filter per object ─▶ P07 / P03 / P16 / P17 ─▶ arbiter ─▶ GO / SLOW / STOP / STEER
                 │                                                                          ▲
                 └─ traffic light box ─▶ colour classifier ─────────────────────────────────┘
 ```
 
 | File | Job | Project |
 |---|---|---|
-| `detector.py` | YOLOv8n (pretrained on COCO) finds people, vehicles, a few obstacle classes and traffic lights. ByteTrack gives each object a stable ID | all |
-| `distance.py` | `distance = focal_px × real size ÷ size in pixels`, using height and width and keeping the closer estimate (covers people too close to fit in frame). Lateral offset from box centre | P07 |
+| `detector.py` | YOLOv8n-pose finds people plus 17 body keypoints. YOLOv8n (COCO) finds vehicles, a few obstacle classes and traffic lights. ByteTrack gives each object a stable ID | all |
+| `distance.py` | `distance = focal_px × real size ÷ size in pixels`. People: torso length (0.50 m), shoulder width (0.37 m) and box height (1.7 m), keeping the nearest. Every cue only shrinks when the body is cut off, hidden or turned, so the nearest is the most trustworthy. Lateral offset from the shoulder midpoint | P07 |
 | `tracking.py` | Constant-velocity Kalman filter per object on the floor plane (x right, z ahead): smooth position, velocity, 0.5 s prediction, time-to-collision | P16, P03 |
 | `traffic_light.py` | Counts bright, saturated pixels per hue band inside the light's box → RED / YELLOW / GREEN / UNKNOWN | P17 |
 | `policy.py` | Each project's rule as a small state machine, plus the arbiter (below) | all |
@@ -70,7 +71,7 @@ camera ─▶ YOLOv8n + ByteTrack ─▶ distance from box size ─▶ Kalman fi
 ## Demo script for the professor
 
 Open the webcam shutter, light the room well, put the laptop at waist height facing a clear 4–5 m
-strip. Calibrate (`c`) first. The top-down map (bottom right) shows the lane, the 1 m and 2 m lines,
+strip. Calibrate (`c`) with one person at a measured 2 m. The top-down map (bottom right) shows the lane, the 1 m and 2 m lines,
 and each object's 0.5 s predicted motion.
 
 1. **P07, walk straight in slowly** from ~4 m: GO → SLOW at 2 m → P16 STEER (nothing beside you)
@@ -88,9 +89,10 @@ Record a backup the day before (`r`, or `--record`). If the live demo misbehaves
 
 ## Known limits (worth saying out loud in the viva)
 
-- Distance comes from one camera and assumed real sizes (person 1.7 m tall, 0.5 m wide). Children,
-  sitting people and toy cars will read wrong. On the car the ultrasonic sensor confirms anything
-  inside 1 m.
+- Distance comes from one camera and average adult body sizes (torso 0.50 m, shoulders 0.37 m).
+  People's real sizes vary by roughly 10 %, so expect errors of that order even after calibration.
+  Children and toy cars read too far. On the car the ultrasonic sensor
+  confirms anything inside 1 m.
 - The laptop doesn't move, so TTC uses only the object's own motion. On the car, own speed from the
   wheel encoders is added (`OWN_SPEED_MPS`).
 - The side lanes are checked by the camera only. On the car the side ultrasonics (and IR) confirm them.

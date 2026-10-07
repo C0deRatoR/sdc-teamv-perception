@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 import config
+from distance import LEFT_SHOULDER, RIGHT_SHOULDER, torso_points
 from pipeline import FrameResult
 from policy import AebState, Avoidance, Command, LightState, Zone, obstacle_kind
 
@@ -69,10 +70,24 @@ def _draw_boxes(img: np.ndarray, result: FrameResult) -> None:
         if d.track_id is not None and d.track_id == result.p16.threat_id:
             colour = RED
         cv2.rectangle(img, (x1, y1), (x2, y2), colour, 2)
+        if d.keypoints is not None:
+            _draw_body_cues(img, d.keypoints, colour)
         (tw, th), _ = cv2.getTextSize(label, FONT, 0.55, 1)
         ty = max(y1, BANNER_H + th + 8)  # keep labels below the banner
         cv2.rectangle(img, (x1, ty - th - 8), (x1 + tw + 8, ty), colour, -1)
         _text(img, label, (x1 + 4, ty - 5), 0.55, DARK)
+
+
+def _draw_body_cues(img: np.ndarray, keypoints, colour) -> None:
+    """Shoulder and torso segments: the body measurements the distance comes from."""
+    ls, rs = keypoints[LEFT_SHOULDER], keypoints[RIGHT_SHOULDER]
+    if min(ls[2], rs[2]) >= config.KEYPOINT_MIN_CONFIDENCE:
+        cv2.line(img, (int(ls[0]), int(ls[1])), (int(rs[0]), int(rs[1])), colour, 3)
+    torso = torso_points(keypoints)
+    if torso:
+        (sx, sy), (hx, hy) = torso
+        cv2.line(img, (int(sx), int(sy)), (int(hx), int(hy)), colour, 3)
+        cv2.circle(img, (int(hx), int(hy)), 5, colour, -1)
 
 
 def _draw_banner(img: np.ndarray, result: FrameResult) -> None:

@@ -10,8 +10,11 @@ FRAME_SIZE = (1280, 720)
 ASSUMED_HFOV_DEG = 70.0  # used only until the camera is calibrated with the `c` key
 CALIBRATION_FILE = "calibration.json"
 CALIBRATION_DISTANCE_M = 2.0  # stand this far from the camera, then press `c`
+PLAUSIBLE_HFOV_DEG = (40.0, 110.0)  # calibrations implying a field of view outside this are rejected
 
-MODEL = "yolov8n.pt"  # (spec P07) YOLOv8n, pretrained on COCO
+MODEL = "yolov8n.pt"  # (spec P07) YOLOv8n, pretrained on COCO: vehicles, obstacles, traffic lights
+POSE_MODEL = "yolov8n-pose.pt"  # YOLOv8n-pose: people plus 17 body keypoints for distance
+KEYPOINT_MIN_CONFIDENCE = 0.5
 DETECTION_CONFIDENCE = 0.3
 TRAFFIC_LIGHT_LABEL = "traffic light"
 
@@ -30,6 +33,9 @@ OBSTACLE_SIZE_M: dict[str, tuple[float, float]] = {
     "backpack": (0.45, 0.3),
 }
 PEDESTRIAN_LABEL = "person"
+# Adult body segments between COCO keypoints (approximate averages).
+SHOULDER_WIDTH_M = 0.37  # left shoulder to right shoulder
+TORSO_LENGTH_M = 0.50  # shoulder midpoint to hip midpoint
 VEHICLE_LABELS = frozenset({"bicycle", "car", "motorcycle", "bus", "truck"})
 
 # --- Robot geometry (top-down: x = right of the camera, z = straight ahead) ---
