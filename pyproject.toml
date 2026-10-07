@@ -12,6 +12,9 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+train = [
+    "scikit-learn>=1.5",
+]
 
 [tool.uv]
 package = false

@@ -30,7 +30,7 @@ BANNER_H = 64
 
 
 def draw(
-    frame: np.ndarray, result: FrameResult, *, fps: float, calibrated: bool, recording: bool
+    frame: np.ndarray, result: FrameResult, *, fps: float, calibrated: bool, recording: bool, note: str = ""
 ) -> np.ndarray:
     out = frame.copy()
     _draw_boxes(out, result)
@@ -38,6 +38,9 @@ def draw(
     _draw_status(out, result)
     _draw_map(out, result)
     _draw_footer(out, fps, calibrated, recording)
+    if note:
+        _panel(out, 0, out.shape[0] - 62, out.shape[1], out.shape[0] - 32)
+        _text(out, note, (10, out.shape[0] - 41), 0.6, AMBER, 2)
     return out
 
 
@@ -161,7 +164,7 @@ def _draw_footer(img: np.ndarray, fps: float, calibrated: bool, recording: bool)
     h = img.shape[0]
     _panel(img, 0, h - 30, img.shape[1], h)
     calib = "calibrated" if calibrated else f"not calibrated: stand {config.CALIBRATION_DISTANCE_M:g} m away, press c"
-    _text(img, f"{fps:4.1f} FPS  |  {calib}  |  c calibrate  r record  f simulate stall  q quit", (10, h - 10), 0.5, GREY)
+    _text(img, f"{fps:4.1f} FPS  |  {calib}  |  c calibrate  r record  f stall  l capture lights  q quit", (10, h - 10), 0.5, GREY)
     if recording:
         cv2.circle(img, (img.shape[1] - 70, h - 15), 6, RED, -1)
         _text(img, "REC", (img.shape[1] - 58, h - 9), 0.5, RED, 2)

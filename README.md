@@ -27,6 +27,7 @@ The YOLOv8n weights (`yolov8n.pt`, 6 MB) download automatically on the first run
 | `c` | Calibrate distance: exactly one person in view, standing 2.0 m from the camera with shoulders and hips visible (saved to `calibration.json`) |
 | `r` | Start / stop recording to `recordings/` |
 | `f` | Simulate a stalled detector (shows the failsafe stop) |
+| `l` | Capture traffic-light crops for training: cycles red → yellow → green → off. Hold up a light of that colour; crops save to `data/lights/captured/<colour>/` |
 | `q` | Quit |
 
 Calibration is optional: without it the app assumes a typical 70° webcam. Calibrating tunes it to
@@ -46,7 +47,8 @@ camera ─▶ YOLOv8n(-pose) + ByteTrack ─▶ distance from body/box size ─�
 | `detector.py` | YOLOv8n-pose finds people plus 17 body keypoints. YOLOv8n (COCO) finds vehicles, a few obstacle classes and traffic lights. ByteTrack gives each object a stable ID | all |
 | `distance.py` | `distance = focal_px × real size ÷ size in pixels`. People: torso length (0.50 m), shoulder width (0.37 m) and box height (1.7 m), keeping the nearest. Every cue only shrinks when the body is cut off, hidden or turned, so the nearest is the most trustworthy. Lateral offset from the shoulder midpoint | P07 |
 | `tracking.py` | Constant-velocity Kalman filter per object on the floor plane (x right, z ahead): smooth position, velocity, 0.5 s prediction, time-to-collision | P16, P03 |
-| `traffic_light.py` | Counts bright, saturated pixels per hue band inside the light's box → RED / YELLOW / GREEN / UNKNOWN | P17 |
+| `traffic_light.py`, `light_cnn.py` | Trained CNN classifies the light's crop → RED / YELLOW / GREEN, or UNKNOWN below 80 % confidence. Falls back to a hand-tuned hue rule if `models/light_cnn.pt` is missing | P17 |
+| `training/` | Builds the light dataset and trains + evaluates the CNN against the baselines | P17 |
 | `policy.py` | Each project's rule as a small state machine, plus the arbiter (below) | all |
 | `pipeline.py` | Wires one frame through all of the above | |
 | `hud.py`, `main.py` | On-screen display and the demo loop | |
@@ -96,9 +98,42 @@ Record a backup the day before (`r`, or `--record`). If the live demo misbehaves
 - The laptop doesn't move, so TTC uses only the object's own motion. On the car, own speed from the
   wheel encoders is added (`OWN_SPEED_MPS`).
 - The side lanes are checked by the camera only. On the car the side ultrasonics (and IR) confirm them.
-- Nothing is trained yet. YOLOv8n is the stock COCO model, and the light colour uses fixed HSV
-  bands. The spec's training work (P17 CNN vs SVM baseline, P07 fine-tuning on lab images) comes next.
+- The P17 test set is real street footage. Your phone-screen or LED light looks different, so capture
+  your own crops (`l`) and retrain before relying on it. The spec wants ~400 per colour.
+- YOLOv8n and YOLOv8n-pose are the stock COCO models. P07 fine-tuning on your own test figures is
+  still to do.
 - Ultralytics YOLO is AGPL-3.0, which is fine for coursework in a private repo.
+
+## Training the P17 light classifier
+
+```bash
+uv run python training/prepare_data.py                         # download + crop the dataset (~7 min first time)
+uv run --group train python -m training.train_light_classifier  # train + evaluate (~20 s on the GPU)
+```
+
+**Data** (`data/lights/{train,val,test}/{red,yellow,green}`, not in git):
+- [Udacity intro-to-self-driving-cars](https://github.com/udacity/iSDC-P5-traffic-light-classifier-starter-code) traffic-light crops.
+- [LISA Traffic Light Dataset](https://huggingface.co/datasets/dronefreak/LISA-Traffic-Lights)
+  (CC BY-NC-SA 4.0), day and night. Its train/val/test splits are different video clips, so test
+  frames are never neighbours of training frames.
+- Your own captures from the `l` key. The last 20 % of each capture session goes to test.
+
+**Model:** 3 conv blocks on 32 × 32 crops (the spec's crop size), ~27k parameters. Augmentation
+changes lighting and framing but never hue, since hue is the signal.
+
+**Results on 1,197 held-out crops** (full report: `models/light_classifier_report.md`):
+
+| Method | Accuracy |
+|---|---|
+| Hand-tuned hue rule (what the app used first) | 75.8 % |
+| Colour features + linear SVM (spec baseline) | 85.6 % |
+| **CNN** | **99.9 %** |
+
+Spec P17 asks for ≥ 97 % and beating the SVM: both met on this test set.
+
+**Add your own light:** run the app, press `l` and hold up the red light (move it around: distances
+0.5–2.5 m, angles, room lights on and off), press `l` for yellow, then green, then off. Then run both
+commands above again.
 
 ## Moving to the Raspberry Pi
 

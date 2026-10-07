@@ -1,8 +1,9 @@
-*.pt
-*.onnx
+yolov8*.pt
+yolov8*.onnx
 *_ncnn_model/
 recordings/
 calibration.json
 .venv/
 __pycache__/
 .pytest_cache/
+data/

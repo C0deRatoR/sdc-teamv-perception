@@ -3,6 +3,8 @@
     uv run python main.py                      # laptop webcam
     uv run python main.py --source clip.mp4    # recorded video (backup demo)
     uv run python main.py --record demo.mp4    # record from the start
+
+Keys: c calibrate, r record, f simulate stall, l capture light crops (cycles red/yellow/green/off), q quit.
 """
 
 import argparse
@@ -15,9 +17,10 @@ import cv2
 import config
 import hud
 from distance import default_focal_px, load_focal_px, save_focal_px
-from pipeline import Pipeline
+from pipeline import Pipeline, crop
 
 WINDOW = "Team V perception"
+CAPTURE_CYCLE = (None, "red", "yellow", "green")
 
 
 def open_source(source: str) -> tuple[cv2.VideoCapture, bool]:
@@ -61,19 +64,33 @@ def main() -> None:
     last_tick, fps = start, 0.0
     simulate_stall = False
     last_decision = None
+    capture_colour: str | None = None
+    capture_session, captured, frame_index = "", 0, 0
     while ok:
         now = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 if not is_camera else time.monotonic() - start
         result = pipeline.step(frame, now, run_detector=not simulate_stall)
 
-        if result.decision != last_decision:
+        # Log when the command or the deciding project changes, not every new TTC value.
+        decision_key = (result.decision.command, result.decision.reason.split(":")[0])
+        if decision_key != last_decision:
             print(f"[{now:7.2f} s] {result.decision.command.value:<11} {result.decision.reason}")
-            last_decision = result.decision
+            last_decision = decision_key
+
+        if capture_colour and result.light_box and frame_index % config.CAPTURE_EVERY_N_FRAMES == 0:
+            path = Path(config.CAPTURE_DIR) / capture_colour / f"{capture_session}_{captured:05d}.png"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(path), crop(frame, result.light_box))
+            captured += 1
+        frame_index += 1
 
         tick = time.monotonic()
         fps = 0.9 * fps + 0.1 / max(tick - last_tick, 1e-6) if fps else 1 / max(tick - last_tick, 1e-6)
         last_tick = tick
 
-        annotated = hud.draw(frame, result, fps=fps, calibrated=calibrated, recording=writer is not None)
+        note = f"CAPTURING {capture_colour.upper()} light crops: {captured} saved (l = next colour)" if capture_colour else ""
+        annotated = hud.draw(
+            frame, result, fps=fps, calibrated=calibrated, recording=writer is not None, note=note
+        )
         if writer:
             writer.write(annotated)
         cv2.imshow(WINDOW, annotated)
@@ -95,6 +112,10 @@ def main() -> None:
             else:
                 stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
                 writer = new_writer(Path("recordings") / f"demo-{stamp}.mp4", (width, height), video_fps)
+        elif key == ord("l"):
+            capture_colour = CAPTURE_CYCLE[(CAPTURE_CYCLE.index(capture_colour) + 1) % len(CAPTURE_CYCLE)]
+            capture_session, captured = datetime.now().strftime("%Y%m%d-%H%M%S"), 0
+            print(f"Capturing {capture_colour} light crops" if capture_colour else "Capture off")
         elif key == ord("f"):
             simulate_stall = not simulate_stall
             print(f"Simulated detector stall {'ON' if simulate_stall else 'OFF'}")

@@ -71,7 +71,7 @@ class Pipeline:
         obstacles = self.tracker.update(measurements, now)
 
         light_box = self._nearest_light_box(detections)
-        seen = classify_light(_crop(frame, light_box))[0] if light_box else None
+        seen = classify_light(crop(frame, light_box))[0] if light_box else None
         light = self.lights.update(seen)
 
         p07 = self.zones.update(obstacles, now)
@@ -102,6 +102,6 @@ class Pipeline:
         return max(lights, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), default=None)
 
 
-def _crop(frame: np.ndarray, box: tuple[float, float, float, float]) -> np.ndarray:
+def crop(frame: np.ndarray, box: tuple[float, float, float, float]) -> np.ndarray:
     x1, y1, x2, y2 = (max(int(v), 0) for v in box)
     return frame[y1:y2, x1:x2]

@@ -69,6 +69,10 @@ TRACK_TIMEOUT_S = 1.0  # forget a track not seen for this long
 
 # --- P17 traffic lights ---
 LIGHT_DEBOUNCE_FRAMES = 3  # (spec)
+LIGHT_MIN_CONFIDENCE = 0.8  # CNN softmax below this -> UNKNOWN (a dark, unlit light scores ~0.6)
+CAPTURE_DIR = "data/lights/captured"  # `l` key saves labelled light crops here for training
+CAPTURE_EVERY_N_FRAMES = 3  # consecutive frames are near-identical
+# Hue-rule fallback, used only when models/light_cnn.pt is missing
 LAMP_MIN_SATURATION = 90
 LAMP_MIN_VALUE = 140
 LAMP_MIN_FRACTION = 0.02  # lit-lamp pixels needed, as a fraction of the crop
