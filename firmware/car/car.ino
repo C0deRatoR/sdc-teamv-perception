@@ -135,8 +135,10 @@ void setup() {
   const uint8_t outputs[] = {ENA, IN1, IN2, ENB, IN3, IN4, TRIG, BUZZER, HEADLIGHTS, LED_RED, LED_YELLOW};
   for (uint8_t pin : outputs) pinMode(pin, OUTPUT);
   pinMode(ECHO, INPUT);
-  pinMode(IR_LEFT, INPUT);
-  pinMode(IR_RIGHT, INPUT);
+  // Pull-ups make an unplugged IR sensor read clear, not blocked, so the car can be tested before
+  // the sensors are wired. The modules drive OUT low on detection, which still wins.
+  pinMode(IR_LEFT, INPUT_PULLUP);
+  pinMode(IR_RIGHT, INPUT_PULLUP);
   pinMode(LDR_DO, INPUT);
   drive(0, 0);
   Serial.begin(115200);
@@ -160,6 +162,7 @@ void loop() {
   bool irL = digitalRead(IR_LEFT) == IR_BLOCKED;
   bool irR = digitalRead(IR_RIGHT) == IR_BLOCKED;
   bool linkLost = now - lastCommandMs > LINK_TIMEOUT_MS;
+  if (linkLost) command = 'X';  // so the status line shows the failsafe stop
   bool wantsForward = !linkLost && strchr("GSLR", command);
 
   // Highest priority first. Only forward motion is blocked: the sensors all face forward.
