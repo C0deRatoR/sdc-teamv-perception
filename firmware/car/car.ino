@@ -95,7 +95,12 @@ float readDistanceCm() {
 void updateRange(unsigned long now) {
   if (now - lastPingMs < PING_INTERVAL_MS) return;
   float dt = (now - lastPingMs) / 1000.0;
-  float d = readDistanceCm();
+  // Median of the last 3 pings: one bad echo can't fake a close object or a high closing speed.
+  static float raw1 = NO_ECHO_CM, raw2 = NO_ECHO_CM;
+  float raw = readDistanceCm();
+  float d = max(min(raw, raw1), min(max(raw, raw1), raw2));
+  raw2 = raw1;
+  raw1 = raw;
   if (d < NO_ECHO_CM && distanceCm < NO_ECHO_CM) {
     float v = (distanceCm - d) / dt;
     closingCmPerS = 0.7 * closingCmPerS + 0.3 * v;  // smooth the noisy derivative
