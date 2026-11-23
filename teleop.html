@@ -99,6 +99,24 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 .switch input:checked { background: var(--accent); box-shadow: none; }
 .switch input:checked::after { transform: translateX(16px); }
 .hint { font-size: 13px; color: var(--muted); text-align: center; margin: 0; max-width: 260px; }
+.extras { width: 100%; display: grid; gap: 14px; border-top: 1px solid var(--hair); padding-top: 20px; }
+.extras .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.extras .row > span { font-size: 14px; color: var(--muted); }
+.horn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  background: var(--key); box-shadow: inset 0 -2px 0 var(--key-edge); touch-action: none; user-select: none; -webkit-user-select: none; }
+.horn kbd { font: 600 10px/1 system-ui, sans-serif; color: var(--muted); }
+.horn.active { background: var(--amber); color: #fff; box-shadow: none; }
+.horn.active kbd { color: inherit; opacity: .8; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--key); }
+.seg button { padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 550; color: var(--muted); }
+.seg button[aria-checked="true"] { background: var(--raise); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.car .lamp { fill: var(--key-edge); transition: fill .15s; }
+.car .lamp.on { fill: #f5c518; }
+.car .glow { fill: #f5c518; opacity: 0; transition: opacity .15s; }
+.car .glow.on { opacity: .22; }
+.car .lamp.auto { fill: none; stroke: #c9a20f; stroke-width: 1.5; stroke-dasharray: 2 2; }
+.car .waves { fill: none; stroke: var(--amber); stroke-width: 2.4; stroke-linecap: round; opacity: 0; transition: opacity .1s; }
+.car .waves.on { opacity: 1; }
 
 .safety { grid-column: 1 / -1; padding: 22px 28px 26px; }
 .safety .head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -173,7 +191,10 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
     <div class="card live">
       <svg class="car" viewBox="0 0 200 270" role="img" aria-label="Top view of the car showing which way each wheel turns">
         <path class="beam" d="M100 52 L52 0 H148 Z"/>
+        <path class="glow" d="M62 48 L40 0 H84 Z"/><path class="glow" d="M138 48 L116 0 H160 Z"/>
         <rect class="body" x="52" y="44" width="96" height="200" rx="24"/>
+        <rect class="lamp" x="58" y="47" width="14" height="6" rx="3"/><rect class="lamp" x="128" y="47" width="14" height="6" rx="3"/>
+        <g class="waves" transform="translate(100 196)"><path d="M-14 -8 a16 16 0 0 0 0 16"/><path d="M14 -8 a16 16 0 0 1 0 16"/><path d="M-22 -14 a26 26 0 0 0 0 28"/><path d="M22 -14 a26 26 0 0 1 0 28"/></g>
         <circle class="eye" cx="86" cy="58" r="7"/><circle class="eye" cx="114" cy="58" r="7"/>
         <rect class="phone" x="78" y="96" width="44" height="12" rx="4"/>
         <text class="label" x="100" y="160" text-anchor="middle">TEAM V</text>
@@ -211,6 +232,14 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
       </div>
       <label class="switch"><input type="checkbox" id="slow" role="switch"> Slow forward</label>
       <p class="hint">Hold to drive, release to stop. Leaving this tab stops the car.</p>
+      <div class="extras">
+        <div class="row"><span>Buzzer</span><button class="horn" id="hornBtn">Hold to sound <kbd>H</kbd></button></div>
+        <div class="row"><span>Headlights</span>
+          <div class="seg" role="radiogroup" aria-label="Headlights">
+            <button role="radio" data-light="A" aria-checked="true">Auto</button><button role="radio" data-light="O" aria-checked="false">On</button><button role="radio" data-light="F" aria-checked="false">Off</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="card safety">
@@ -220,7 +249,7 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
         <li><b>2 · Emergency brake</b><strong>Under 15 cm or TTC under 0.8 s</strong><span>Stop, hold 2 s after clear</span></li>
         <li><b>3 · IR swerve</b><strong>Obstacle on one side</strong><span>Pivot away from it</span></li>
         <li><b>4 · Warning</b><strong>Under 40 cm or TTC under 2 s</strong><span>Slow down and beep</span></li>
-        <li><b>5 · Headlights</b><strong>LDR reads dark</strong><span>Lights on</span></li>
+        <li><b>5 · Headlights</b><strong>LDR reads dark</strong><span>Lights on (Auto mode)</span></li>
       </ul>
     </div>
   </section>
@@ -284,6 +313,7 @@ const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke
 
 const $ = (s) => document.querySelector(s);
 let held = null;      // "fwd" | "B" | "L" | "R" while a control is held
+let hornHeld = false;
 let run = null;       // { test, start, total, dropped }
 let linkState = "connecting";
 let history = Array(40).fill("·");
@@ -339,6 +369,7 @@ function finishRun() {
 
 function stopAll() {
   held = null;
+  setHorn(false);
   finishRun();
   post("/cmd", "X");
   renderPad();
@@ -446,8 +477,24 @@ function renderProgress() {
 setInterval(() => {
   const cmd = runCommand() ?? heldCommand();
   if (cmd) post("/cmd", cmd);
+  if (hornHeld) post("/horn", "");
   renderProgress();
 }, 150);
+
+function setHorn(on) {
+  hornHeld = on;
+  $("#hornBtn").classList.toggle("active", on);
+}
+
+function renderExtras(lights, horn) {
+  document.querySelectorAll(".seg [data-light]").forEach((b) => b.setAttribute("aria-checked", b.dataset.light === lights));
+  document.querySelectorAll(".car .lamp").forEach((l) => {
+    l.classList.toggle("on", lights === "O");
+    l.classList.toggle("auto", lights === "A");
+  });
+  document.querySelectorAll(".car .glow").forEach((g) => g.classList.toggle("on", lights === "O"));
+  $(".car .waves").classList.toggle("on", !!horn);
+}
 
 async function pollStatus() {
   const sending = $("#sending");
@@ -463,6 +510,7 @@ async function pollStatus() {
     }[s.state];
     $("#linkBtn").textContent = s.state === "disconnected" ? "Connect" : "Disconnect";
     if (s.state === "connected") cmd = s.command;
+    renderExtras(s.lights, s.horn && s.state === "connected");
   } catch {
     linkState = "down";
     $("#pill").dataset.state = "down";
@@ -488,6 +536,11 @@ $("#resetBtn").addEventListener("click", () => {
   renderTests();
 });
 $("#stopBtn").addEventListener("click", stopAll);
+const hornBtn = $("#hornBtn");
+hornBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); hornBtn.setPointerCapture(e.pointerId); setHorn(true); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) hornBtn.addEventListener(ev, () => setHorn(false));
+document.querySelectorAll(".seg [data-light]").forEach((b) =>
+  b.addEventListener("click", () => post("/lights", b.dataset.light).then(pollStatus)));
 
 document.querySelectorAll("#pad [data-cmd]").forEach((b) => {
   const cmd = b.dataset.cmd;
@@ -498,12 +551,14 @@ document.querySelectorAll("#pad [data-cmd]").forEach((b) => {
 document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (key === " " || key === "escape") { e.preventDefault(); stopAll(); return; }
+  if (key === "h") { if (!e.repeat) setHorn(true); return; }
   if (!(key in KEYS) || e.target.matches("input")) return;
   e.preventDefault();
   if (!e.repeat) press(KEYS[key]);
 });
 document.addEventListener("keyup", (e) => {
   const key = e.key.toLowerCase();
+  if (key === "h") setHorn(false);
   if (key in KEYS) release(KEYS[key]);
 });
 window.addEventListener("blur", stopAll);

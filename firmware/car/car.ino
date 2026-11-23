@@ -2,6 +2,8 @@
 //
 // The laptop runs the vision model and sends one-letter commands over the HC-05 (or USB):
 //   G go, S slow, X stop, L turn left, R turn right, B back up
+// plus two extras that don't change driving: H horn (resend while held), and headlights
+// A auto (LDR), O on, F off (latched).
 // It should resend the current command every ~100 ms. The Uno also keeps its own safety rules,
 // so the car is safe even when the laptop is wrong, slow or disconnected:
 //   - no command for 500 ms            -> stop (failsafe)
@@ -47,6 +49,7 @@ const float BRAKE_CM = 15, WARN_CM = 40;            // car-scale versions of the
 const float BRAKE_TTC_S = 0.8, WARN_TTC_S = 2.0;    // (spec P03)
 const unsigned long BRAKE_HOLD_MS = 2000;           // (spec P07) path must stay clear this long
 const unsigned long PING_INTERVAL_MS = 60;          // HC-SR04 needs ~60 ms between pings
+const unsigned long HORN_HOLD_MS = 250;             // horn stops this long after the last H
 const float NO_ECHO_CM = 999;
 const uint8_t IR_BLOCKED = LOW;  // most IR obstacle modules pull OUT low when they see something
 const uint8_t LDR_DARK = HIGH;   // flip if the headlights come on in the light
@@ -59,6 +62,9 @@ float closingCmPerS = 0;
 unsigned long lastPingMs = 0;
 unsigned long lastDangerMs = 0;
 bool braking = false;
+unsigned long lastHornMs = 0;
+bool hornHeard = false;
+char lightMode = 'A';  // A auto (LDR), O on, F off
 
 void setMotor(uint8_t en, uint8_t a, uint8_t b, int speed) {
   digitalWrite(a, speed > 0);
@@ -77,6 +83,11 @@ void readCommands(unsigned long now) {
     if (c && strchr("GSXLRB", c)) {
       command = c;
       lastCommandMs = now;
+    } else if (c == 'H') {
+      lastHornMs = now;
+      hornHeard = true;
+    } else if (c && strchr("AOF", c)) {
+      lightMode = c;
     }
   }
 }
@@ -189,9 +200,11 @@ void loop() {
   bool slowed = left == SLOW_PWM && right == SLOW_PWM;
   digitalWrite(LED_RED, left == 0 && right == 0);
   digitalWrite(LED_YELLOW, slowed);
-  digitalWrite(HEADLIGHTS, digitalRead(LDR_DO) == LDR_DARK);
+  bool dark = digitalRead(LDR_DO) == LDR_DARK;
+  digitalWrite(HEADLIGHTS, lightMode == 'O' || (lightMode == 'A' && dark));
+  bool horn = hornHeard && now - lastHornMs < HORN_HOLD_MS;
   bool beepPhase = (now / 125) % 2;  // 4 Hz beeping for the warning
-  setBuzzer(wantsForward && (braking || (warn && beepPhase)));
+  setBuzzer(horn || (wantsForward && (braking || (warn && beepPhase))));
 
   printStatus(now);
 }

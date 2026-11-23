@@ -19,6 +19,7 @@ from pathlib import Path
 
 HC05_MAC = "00:25:05:31:5C:21"
 COMMANDS = "GSXLRB"
+LIGHT_MODES = "AOF"  # headlights: auto (LDR), on, off
 RESEND_S = 0.1   # the car expects a command about every 100 ms
 HOLD_S = 0.4     # a command the browser hasn't refreshed within this long turns into X
 RETRY_S = 2.0
@@ -33,6 +34,8 @@ class Link:
         self._lock = threading.Lock()
         self._command = "X"
         self._updated = 0.0
+        self._horn = float("-inf")
+        self.lights = "A"
         self.enabled = True
         self.state = "connecting"
         self.error = ""
@@ -41,10 +44,22 @@ class Link:
         with self._lock:
             self._command, self._updated = command, time.monotonic()
 
+    def honk(self) -> None:
+        with self._lock:
+            self._horn = time.monotonic()
+
     def current(self) -> str:
         with self._lock:
             fresh = time.monotonic() - self._updated < HOLD_S
             return self._command if fresh else "X"
+
+    def horn_on(self) -> bool:
+        with self._lock:
+            return time.monotonic() - self._horn < HOLD_S
+
+    def payload(self) -> bytes:
+        """Drive command, headlight mode, then H while the horn is held."""
+        return (self.current() + self.lights + ("H" if self.horn_on() else "")).encode()
 
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True).start()
@@ -63,7 +78,7 @@ class Link:
                 self.state, self.error = "connected", ""
                 # No X on the way out: dropping the link mid-drive is how the failsafe test works.
                 while self.enabled:
-                    sock.send(self.current().encode())
+                    sock.send(self.payload())
                     time.sleep(RESEND_S)
             except OSError as e:
                 self.error = e.strerror or str(e)
@@ -78,7 +93,8 @@ def make_handler(link: Link) -> type[BaseHTTPRequestHandler]:
             if self.path == "/":
                 self._reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/status":
-                body = {"state": link.state, "error": link.error, "command": link.current()}
+                body = {"state": link.state, "error": link.error, "command": link.current(),
+                        "lights": link.lights, "horn": link.horn_on()}
                 self._reply(200, json.dumps(body).encode(), "application/json")
             else:
                 self._reply(404, b"not found", "text/plain")
@@ -88,6 +104,10 @@ def make_handler(link: Link) -> type[BaseHTTPRequestHandler]:
             body = self.rfile.read(length).decode(errors="replace").strip()
             if self.path == "/cmd" and len(body) == 1 and body in COMMANDS:
                 link.set(body)
+            elif self.path == "/horn":
+                link.honk()
+            elif self.path == "/lights" and len(body) == 1 and body in LIGHT_MODES:
+                link.lights = body
             elif self.path == "/link" and body in ("on", "off"):
                 link.enabled = body == "on"
                 link.state = "connecting" if link.enabled else "disconnected"  # don't wait out a connect timeout
