@@ -63,6 +63,19 @@ ultrasonic brake, IR swerve and a 500 ms link-loss stop, so the car is safe even
 
 Bench test without Bluetooth: plug the Arduino in over USB and use `--car /dev/ttyACM0`.
 
+### Manual control and test panel
+
+```bash
+/usr/bin/python3 teleop.py        # then open http://127.0.0.1:8765
+```
+
+A browser panel for driving the car by hand (hold W/A/S/D or the arrow keys; Space or Esc stops) and
+for running each hardware test: wheels, slow-down warning, emergency brake, IR swerve, lost-link
+failsafe, floor drive and turns. It talks to the HC-05 directly, so no `rfcomm bind` is needed, but
+it must run on the system Python because uv's Python has no Bluetooth sockets. The HC-05 takes one
+connection at a time: press **Disconnect** in the panel (or quit it) before running `main.py --car`.
+The car doesn't report back over Bluetooth, so the panel tells you what to watch for in each test.
+
 ## How it works
 
 ```
@@ -82,6 +95,7 @@ camera ─▶ YOLOv8n(-pose) + ByteTrack ─▶ distance from body/box size ─�
 | `pipeline.py` | Wires one frame through all of the above | |
 | `hud.py`, `main.py` | On-screen display and the demo loop | |
 | `car_link.py`, `firmware/car/car.ino` | Decision → one byte over Bluetooth → Arduino drives the motors, with its own ultrasonic brake, IR swerve and failsafe | all |
+| `teleop.py`, `teleop.html` | Browser panel to drive the car by hand and run the hardware tests over Bluetooth | all |
 | `config.py` | Every threshold, marked where it comes from the course spec | |
 
 ### The rules (values from the course specs)
