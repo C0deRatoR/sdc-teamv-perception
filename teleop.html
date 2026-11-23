@@ -536,6 +536,7 @@ $("#resetBtn").addEventListener("click", () => {
   renderTests();
 });
 $("#stopBtn").addEventListener("click", stopAll);
+$("#slow").addEventListener("change", (e) => e.target.blur());  // keep W/A/S/D going to the car
 const hornBtn = $("#hornBtn");
 hornBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); hornBtn.setPointerCapture(e.pointerId); setHorn(true); });
 for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) hornBtn.addEventListener(ev, () => setHorn(false));
@@ -552,7 +553,7 @@ document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (key === " " || key === "escape") { e.preventDefault(); stopAll(); return; }
   if (key === "h") { if (!e.repeat) setHorn(true); return; }
-  if (!(key in KEYS) || e.target.matches("input")) return;
+  if (!(key in KEYS)) return;  // the page has no text fields, so keys always drive
   e.preventDefault();
   if (!e.repeat) press(KEYS[key]);
 });
