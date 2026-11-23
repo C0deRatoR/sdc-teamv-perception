@@ -7,6 +7,7 @@ dependencies = [
     "lap>=0.5.12",
     "numpy>=2.0",
     "opencv-python>=4.10",
+    "pyserial>=3.5",
     "ultralytics>=8.3",
 ]
 

@@ -3,11 +3,13 @@
     uv run python main.py                      # laptop webcam
     uv run python main.py --source clip.mp4    # recorded video (backup demo)
     uv run python main.py --record demo.mp4    # record from the start
+    uv run python main.py --source http://PHONE_IP:8080/video --car /dev/rfcomm0   # drive the car
 
 Keys: c calibrate, r record, f simulate stall, l capture light crops (cycles red/yellow/green/off), q quit.
 """
 
 import argparse
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +18,7 @@ import cv2
 
 import config
 import hud
+from car_link import CarLink
 from distance import default_focal_px, load_focal_px, save_focal_px
 from pipeline import Pipeline, crop
 
@@ -23,7 +26,42 @@ WINDOW = "Team V perception"
 CAPTURE_CYCLE = (None, "red", "yellow", "green")
 
 
-def open_source(source: str) -> tuple[cv2.VideoCapture, bool]:
+class LatestFrame:
+    """Reads a network stream on its own thread and keeps only the newest frame.
+
+    OpenCV queues stream frames, so when the detector is slower than the phone the car would react
+    to video that falls further and further behind. Dropping old frames keeps it real-time.
+    """
+
+    def __init__(self, cap: cv2.VideoCapture) -> None:
+        self._cap = cap
+        self._lock = threading.Lock()
+        self._ok, self._frame = cap.read()
+        self._running = True
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self) -> None:
+        while self._running:
+            ok, frame = self._cap.read()
+            with self._lock:
+                self._ok, self._frame = ok, frame
+            if not ok:
+                return
+
+    def read(self) -> tuple[bool, cv2.typing.MatLike]:
+        with self._lock:
+            return self._ok, self._frame
+
+    def get(self, prop: int) -> float:
+        return self._cap.get(prop)
+
+    def release(self) -> None:
+        self._running = False
+        self._cap.release()
+
+
+def open_source(source: str) -> tuple[cv2.VideoCapture | LatestFrame, bool]:
+    """Returns the capture and whether it is live (timed by the wall clock, not the file's timestamps)."""
     is_camera = source.isdigit()
     cap = cv2.VideoCapture(int(source) if is_camera else source)
     if is_camera:
@@ -33,6 +71,8 @@ def open_source(source: str) -> tuple[cv2.VideoCapture, bool]:
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config.FRAME_SIZE[1])
     if not cap.isOpened():
         raise SystemExit(f"Could not open video source {source!r}")
+    if "://" in source:  # phone / network stream
+        return LatestFrame(cap), True
     return cap, is_camera
 
 
@@ -44,11 +84,12 @@ def new_writer(path: Path, frame_size: tuple[int, int], fps: float) -> cv2.Video
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", default=str(config.CAMERA_SOURCE), help="camera index or video file")
+    parser.add_argument("--source", default=str(config.CAMERA_SOURCE), help="camera index, video file or stream URL")
+    parser.add_argument("--car", help="serial port of the car's HC-05 (e.g. /dev/rfcomm0, COM5) to drive it")
     parser.add_argument("--record", type=Path, help="write the annotated video to this file")
     args = parser.parse_args()
 
-    cap, is_camera = open_source(args.source)
+    cap, is_live = open_source(args.source)
     ok, frame = cap.read()
     if not ok:
         raise SystemExit(f"No frames from video source {args.source!r}")
@@ -59,6 +100,7 @@ def main() -> None:
     pipeline = Pipeline(width, saved_focal or default_focal_px(width))
     video_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     writer = new_writer(args.record, (width, height), video_fps) if args.record else None
+    car = CarLink(args.car) if args.car else None
 
     start = time.monotonic()
     last_tick, fps = start, 0.0
@@ -67,8 +109,10 @@ def main() -> None:
     capture_colour: str | None = None
     capture_session, captured, frame_index = "", 0, 0
     while ok:
-        now = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 if not is_camera else time.monotonic() - start
+        now = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 if not is_live else time.monotonic() - start
         result = pipeline.step(frame, now, run_detector=not simulate_stall)
+        if car:
+            car.send(result.decision.command)  # every frame: the car's 500 ms failsafe needs a steady stream
 
         # Log when the command or the deciding project changes, not every new TTC value.
         decision_key = (result.decision.command, result.decision.reason.split(":")[0])
@@ -122,6 +166,8 @@ def main() -> None:
 
         ok, frame = cap.read()
 
+    if car:
+        car.close()
     cap.release()
     if writer:
         writer.release()

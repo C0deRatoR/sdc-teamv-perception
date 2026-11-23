@@ -79,3 +79,6 @@ LAMP_MIN_FRACTION = 0.02  # lit-lamp pixels needed, as a fraction of the crop
 
 # --- Failsafe ---
 FAILSAFE_TIMEOUT_S = 0.3  # (spec) no fresh detections for this long means stop
+
+# --- Car link (firmware/car/car.ino) ---
+CAR_BAUD = 9600  # HC-05 factory default; the USB port ignores it

@@ -34,6 +34,33 @@ Calibration is optional: without it the app assumes a typical 70° webcam. Calib
 your camera and to the person demoing. A calibration that implies an impossible field of view
 (for example, the person wasn't really at 2 m) is rejected with a message instead of being saved.
 
+## Driving the car
+
+The phone on the car is the camera, the laptop runs the model, and each frame's decision goes to the
+car's Arduino over the HC-05 as one letter (`G` go, `S` slow, `X` stop, `L`/`R` turn). The Arduino
+firmware is `firmware/car/car.ino`; the wiring is at the top of that file. The Arduino keeps its own
+ultrasonic brake, IR swerve and a 500 ms link-loss stop, so the car is safe even if the laptop isn't.
+
+1. **Phone:** install *IP Webcam* (Android), set the video resolution to 640×480, start the server,
+   and put the phone and laptop on the same WiFi or hotspot. The app shows the address, e.g.
+   `http://192.168.1.5:8080`. Mount the phone in landscape facing forward.
+2. **Permissions (Linux, once):** `sudo usermod -aG uucp $USER`, then log out and back in. This is
+   also needed to upload to the Arduino over USB.
+3. **Pair the HC-05 (once):** run `bluetoothctl`, then `scan on`, wait for `HC-05`, then
+   `pair <MAC>` (PIN `1234`) and `trust <MAC>`.
+4. **Bind it to a serial port (after each reboot):** `sudo rfcomm bind 0 <MAC>` creates
+   `/dev/rfcomm0`. On Arch, `rfcomm` comes from the `bluez-deprecated-tools` package. On Windows,
+   pairing creates a COM port instead; use the "Outgoing" one.
+5. **Drive:**
+
+   ```bash
+   uv run python main.py --source http://192.168.1.5:8080/video --car /dev/rfcomm0
+   ```
+
+   Calibrate (`c`) with one person standing 2 m in front of the phone. Quitting sends a stop.
+
+Bench test without Bluetooth: plug the Arduino in over USB and use `--car /dev/ttyACM0`.
+
 ## How it works
 
 ```
@@ -52,6 +79,7 @@ camera ─▶ YOLOv8n(-pose) + ByteTrack ─▶ distance from body/box size ─�
 | `policy.py` | Each project's rule as a small state machine, plus the arbiter (below) | all |
 | `pipeline.py` | Wires one frame through all of the above | |
 | `hud.py`, `main.py` | On-screen display and the demo loop | |
+| `car_link.py`, `firmware/car/car.ino` | Decision → one byte over Bluetooth → Arduino drives the motors, with its own ultrasonic brake, IR swerve and failsafe | all |
 | `config.py` | Every threshold, marked where it comes from the course spec | |
 
 ### The rules (values from the course specs)
