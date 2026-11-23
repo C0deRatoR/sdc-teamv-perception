@@ -43,7 +43,9 @@ ultrasonic brake, IR swerve and a 500 ms link-loss stop, so the car is safe even
 
 1. **Phone:** install *IP Webcam* (Android), set the video resolution to 640×480, start the server,
    and put the phone and laptop on the same WiFi or hotspot. The app shows the address, e.g.
-   `http://192.168.1.5:8080`. Mount the phone in landscape facing forward.
+   `http://192.168.1.5:8080`. Mount the phone facing forward. If it stands upright (as in the
+   printed chassis's phone mount), set the app's video orientation to portrait, or the picture
+   arrives sideways. Calibrate (`c`) after any change to the phone or its orientation.
 2. **Permissions (Linux, once):** `sudo usermod -aG uucp $USER`, then log out and back in. This is
    also needed to upload to the Arduino over USB.
 3. **Pair the HC-05 (once):** run `bluetoothctl`, then `scan on`, wait for `HC-05`, then
