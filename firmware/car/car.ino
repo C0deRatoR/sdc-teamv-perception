@@ -23,9 +23,8 @@
 //   LDR module: DO->A4 (VCC->5V, GND). Set the dark threshold with the module's pot.
 //   Buzzer: + -> D9, - -> GND
 //   LEDs (each through a 220-330 ohm resistor to GND): headlights x2 -> A2, red -> A3, yellow -> A5
-//   HC-05: VCC->5V  GND  TXD->D10
-//          RXD <- D11 through a divider: D11 -> 1k -> RXD, and RXD -> 2k (or 2.2k) -> GND.
-//          The HC-05's RX is 3.3 V; 5 V straight in can damage it.
+//   HC-05: VCC->5V  GND  TXD->D10.  Leave RXD unconnected: the car never sends to the HC-05, and its
+//          RX takes 3.3 V, so a direct wire from D11 (5 V) could damage it.
 
 #include <SoftwareSerial.h>
 
