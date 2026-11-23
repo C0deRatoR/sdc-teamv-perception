@@ -6,106 +6,245 @@
 <title>Car Control</title>
 <style>
 :root {
-  --bg: #f5f5f7; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --line: #d9d9de;
-  --accent: #0a66d9; --on-accent: #ffffff; --stop: #c4271d; --on-stop: #ffffff;
-  --ok: #1e7e34; --warn: #a35a00; --pad: #ececf0; --pad-active: #0a66d9;
+  --bg: #f5f5f3; --raise: #ffffff; --text: #18181a; --muted: #6a6a6e; --hair: #e3e3df;
+  --key: #ececea; --key-edge: #d4d4cf; --accent: #2456d6; --accent-soft: #2456d61f; --on-accent: #ffffff;
+  --stop: #d23a2c; --on-stop: #ffffff; --ok: #1f8a4c; --amber: #a86400; --violet: #6b4bd8; --dot: #b0b0aa;
+  --body: #e9e9e6; --body-edge: #cfcfca;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111214; --surface: #1c1c1f; --text: #f2f2f4; --muted: #a1a1a8; --line: #2e2e33;
-    --accent: #4c9dff; --on-accent: #0b0b0c; --stop: #d23a2f; --on-stop: #ffffff;
-    --ok: #4cd07d; --warn: #f0a742; --pad: #26262a; --pad-active: #4c9dff;
+    --bg: #0f0f10; --raise: #18181a; --text: #ececee; --muted: #94949a; --hair: #26262a;
+    --key: #222225; --key-edge: #141416; --accent: #6d97ff; --accent-soft: #6d97ff26; --on-accent: #0c0c0d;
+    --stop: #e2493b; --on-stop: #ffffff; --ok: #47c47b; --amber: #f0a742; --violet: #a68cff; --dot: #4a4a4f;
+    --body: #232326; --body-edge: #333338;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text);
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
-h1 { font-size: 18px; margin: 0 auto 0 0; }
-h2 { font-size: 16px; margin: 0 0 4px; }
-.pill { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-.pill[data-state="connected"] .dot { background: var(--ok); }
-.pill[data-state="connecting"] .dot { background: var(--warn); }
-.err { color: var(--muted); font-size: 13px; }
-button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
-  color: var(--text); padding: 8px 14px; min-height: 36px; cursor: pointer; }
-button:hover { border-color: var(--muted); }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-button:disabled { opacity: .45; cursor: not-allowed; }
-.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
-main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 24px; padding: 24px;
-  max-width: 1200px; margin: 0 auto; }
-@media (max-width: 820px) { main { grid-template-columns: 1fr; padding: 16px; } header { padding: 12px 16px; } }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-.drive { position: sticky; top: 16px; align-self: start; display: grid; gap: 16px; }
-.readout { font-size: 13px; color: var(--muted); }
-.readout strong { display: block; font-size: 28px; color: var(--text); letter-spacing: -.01em; }
-.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; touch-action: none; user-select: none; }
-.pad button { aspect-ratio: 1; background: var(--pad); border: none; font-size: 26px; display: grid;
-  place-content: center; gap: 2px; border-radius: 14px; }
-.pad button kbd { font: 600 11px/1 system-ui, sans-serif; color: var(--muted); }
-.pad button.active { background: var(--pad-active); color: var(--on-accent); }
-.pad button.active kbd { color: inherit; }
-.pad .stop { background: var(--stop); color: var(--on-stop); font-size: 15px; font-weight: 700; }
-.pad .stop kbd { color: inherit; opacity: .85; }
-.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.hint { font-size: 13px; color: var(--muted); margin: 0; }
-.note { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
-.tests { display: grid; gap: 12px; }
-.test { display: grid; gap: 8px; }
-.test header { all: unset; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-.chip.floor { color: var(--warn); border-color: currentColor; }
-.test p { margin: 0; }
-.test ul { margin: 0; padding-left: 20px; }
-.test .row { justify-content: space-between; }
-.progress { font-size: 13px; color: var(--accent); font-weight: 600; min-height: 1em; }
-label.pass { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
-.test.passed { border-color: var(--ok); }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+button:disabled { opacity: .35; cursor: default; }
+[hidden] { display: none !important; }
+
+.shell { max-width: 1120px; margin: 0 auto; padding: 24px 32px 48px; }
+header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin-bottom: 32px; }
+.brand { line-height: 1.2; }
+.brand b { display: block; font-weight: 650; letter-spacing: -.01em; }
+.brand span { font-size: 13px; color: var(--muted); }
+.tabs { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--key); }
+.tabs button { padding: 6px 18px; border-radius: 9px; font-size: 14px; font-weight: 550; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--raise); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.conn { justify-self: end; display: inline-flex; align-items: center; gap: 12px; font-size: 14px; }
+.status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); flex: none; }
+.status[data-state="connected"] .dot { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); }
+.status[data-state="connecting"] .dot { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.link { color: var(--accent); font-weight: 550; }
+
+.card { background: var(--raise); border: 1px solid var(--hair); border-radius: 18px; }
+.eyebrow { font-size: 12px; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; font-weight: 600; }
+
+/* Drive tab */
+.drive { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+.live { display: grid; grid-template-columns: 220px 1fr; gap: 32px; padding: 28px; align-items: center; }
+.readout strong { display: block; font-size: 52px; font-weight: 650; letter-spacing: -.03em; line-height: 1.05; margin: 6px 0 10px; }
+.readout strong.idle { color: var(--muted); }
+.readout p { margin: 0; color: var(--muted); font-size: 14px; max-width: 30ch; }
+.car { width: 100%; max-width: 220px; }
+.car .body { fill: var(--body); stroke: var(--body-edge); stroke-width: 1.5; }
+.car .wheel { fill: var(--key-edge); transition: fill .15s; }
+.car .wheel.on { fill: var(--accent); }
+.car .arrow { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s; }
+.car .arrow.on { opacity: 1; }
+.car .beam { fill: var(--accent-soft); }
+.car .eye { fill: var(--raise); stroke: var(--body-edge); stroke-width: 1.5; }
+.car .label { fill: var(--muted); font: 600 9px system-ui, sans-serif; letter-spacing: .12em; }
+.car .phone { fill: var(--raise); stroke: var(--body-edge); stroke-width: 1.5; }
+
+.timeline { grid-column: 1 / -1; border-top: 1px solid var(--hair); padding-top: 18px; }
+.timeline .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.timeline .head span:last-child { font-size: 13px; color: var(--muted); }
+.cells { display: grid; grid-template-columns: repeat(40, 1fr); gap: 3px; }
+.cells i { font: 600 10px/22px ui-monospace, SFMono-Regular, Menlo, monospace; font-style: normal; text-align: center;
+  border-radius: 5px; background: var(--key); color: var(--muted); height: 22px; overflow: hidden; }
+.cells i.G { background: var(--accent); color: var(--on-accent); }
+.cells i.S { background: var(--accent-soft); color: var(--accent); }
+.cells i.L, .cells i.R { background: color-mix(in srgb, var(--violet) 22%, transparent); color: var(--violet); }
+.cells i.B { background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--amber); }
+
+.control { padding: 28px; display: grid; gap: 24px; justify-items: center; align-content: start; }
+.pad { display: grid; grid-template-columns: repeat(3, 80px); grid-template-rows: repeat(3, 80px); gap: 10px;
+  touch-action: none; user-select: none; -webkit-user-select: none; }
+.key { display: grid; place-items: center; align-content: center; gap: 3px; border-radius: 22px;
+  background: var(--key); box-shadow: inset 0 -3px 0 var(--key-edge); transition: transform .06s, background .12s; }
+.key:active, .key.active { transform: translateY(1px); }
+.key.active { background: var(--accent); color: var(--on-accent); box-shadow: 0 8px 18px -8px var(--accent); }
+.key svg { width: 22px; height: 22px; }
+.key kbd { font: 600 10px/1 system-ui, sans-serif; color: var(--muted); letter-spacing: .05em; }
+.key.active kbd { color: inherit; opacity: .8; }
+.stop { border-radius: 50%; background: var(--stop); color: var(--on-stop); font-size: 13px; font-weight: 750;
+  letter-spacing: .08em; display: grid; place-items: center; align-content: center; gap: 3px;
+  box-shadow: 0 8px 20px -8px var(--stop); }
+.stop kbd { font: 600 9px/1 system-ui, sans-serif; opacity: .8; letter-spacing: .05em; }
+.stop:active { transform: scale(.96); }
+.switch { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.switch input { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; margin: 0; border-radius: 999px;
+  background: var(--key); box-shadow: inset 0 0 0 1px var(--key-edge); position: relative; cursor: pointer; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked { background: var(--accent); box-shadow: none; }
+.switch input:checked::after { transform: translateX(16px); }
+.hint { font-size: 13px; color: var(--muted); text-align: center; margin: 0; max-width: 260px; }
+
+.safety { grid-column: 1 / -1; padding: 22px 28px 26px; }
+.safety .head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.safety .head span:last-child { font-size: 13px; color: var(--muted); }
+.layers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.layers li { padding: 14px; border-radius: 14px; background: var(--bg); display: grid; gap: 4px; align-content: start; }
+.layers b { font-size: 12px; color: var(--muted); font-weight: 600; }
+.layers strong { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.layers span { font-size: 13px; color: var(--muted); }
+
+/* Tests tab */
+.tests-intro { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.tests-intro p { margin: 0; color: var(--muted); font-size: 14px; }
+.tests-intro button { font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.tile { padding: 20px; display: grid; gap: 12px; grid-template-rows: auto auto 1fr auto; }
+.tile.passed { border-color: color-mix(in srgb, var(--ok) 55%, var(--hair)); }
+.tile .top { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.tile h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.chip { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.chip.floor { color: var(--stop); }
+.tile p { margin: 0; font-size: 14px; }
+.tile ul { margin: 0; padding-left: 18px; font-size: 14px; color: var(--muted); }
+.tick { width: 26px; height: 26px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--key-edge);
+  display: grid; place-items: center; color: transparent; transition: background .15s; }
+.tick[aria-pressed="true"] { background: var(--ok); box-shadow: none; color: #fff; }
+.tick svg { width: 13px; height: 13px; }
+.run { position: relative; overflow: hidden; height: 40px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  background: var(--accent); color: var(--on-accent); }
+.run .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(255,255,255,.22); transition: width .15s linear; }
+.run span { position: relative; }
+.run.running { background: var(--stop); color: var(--on-stop); }
+.manual { font-size: 13px; color: var(--muted); text-align: center; padding: 10px; border-radius: 12px; background: var(--bg); }
+
+@media (max-width: 960px) {
+  .drive { grid-template-columns: 1fr; }
+  .layers { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+  .shell { padding: 16px 16px 40px; }
+  header { grid-template-columns: 1fr auto; }
+  .tabs { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
+  .tabs button { flex: 1; }
+  .live { grid-template-columns: 1fr; padding: 20px; justify-items: center; text-align: center; }
+  .readout p { margin: 0 auto; }
+  .cells { grid-template-columns: repeat(20, 1fr); }
+  .cells i:nth-child(-n+20) { display: none; }
+  .control, .safety { padding: 20px; }
+  .pad { grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(3, 72px); }
+  .layers { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Team V car</h1>
-  <span class="pill" id="pill" data-state="connecting" role="status" aria-live="polite">
-    <span class="dot"></span><span id="state">Connecting…</span>
-  </span>
-  <span class="err" id="error"></span>
-  <button id="linkBtn">Disconnect</button>
-</header>
-
-<main>
-  <section class="card drive" aria-label="Drive">
-    <div class="readout">Car is receiving<strong id="sending">Stop</strong></div>
-    <div class="pad" id="pad">
-      <span></span>
-      <button data-cmd="fwd" aria-label="Forward">↑<kbd>W</kbd></button>
-      <span></span>
-      <button data-cmd="L" aria-label="Turn left">←<kbd>A</kbd></button>
-      <button class="stop" id="stopBtn" aria-label="Stop everything">STOP<kbd>Space</kbd></button>
-      <button data-cmd="R" aria-label="Turn right">→<kbd>D</kbd></button>
-      <span></span>
-      <button data-cmd="B" aria-label="Back up">↓<kbd>S</kbd></button>
-      <span></span>
+<div class="shell">
+  <header>
+    <div class="brand"><b>Team V</b><span>Pedestrian-aware car · manual control</span></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-drive" aria-controls="drive" aria-selected="true">Drive</button>
+      <button role="tab" id="tab-tests" aria-controls="tests" aria-selected="false">Tests</button>
     </div>
-    <label class="row"><input type="checkbox" id="slow"> Slow forward (sends S instead of G)</label>
-    <p class="hint">Hold a button or key to drive. Let go and the car stops. Space or Esc stops everything,
-      including a running test. Switching away from this tab also stops the car.</p>
+    <div class="conn">
+      <span class="status" id="pill" data-state="connecting" role="status" aria-live="polite">
+        <span class="dot"></span><span id="state">Connecting…</span>
+      </span>
+      <button class="link" id="linkBtn">Disconnect</button>
+    </div>
+  </header>
+
+  <section id="drive" role="tabpanel" aria-labelledby="tab-drive" class="drive">
+    <div class="card live">
+      <svg class="car" viewBox="0 0 200 270" role="img" aria-label="Top view of the car showing which way each wheel turns">
+        <path class="beam" d="M100 52 L52 0 H148 Z"/>
+        <rect class="body" x="52" y="44" width="96" height="200" rx="24"/>
+        <circle class="eye" cx="86" cy="58" r="7"/><circle class="eye" cx="114" cy="58" r="7"/>
+        <rect class="phone" x="78" y="96" width="44" height="12" rx="4"/>
+        <text class="label" x="100" y="160" text-anchor="middle">TEAM V</text>
+        <rect class="wheel" data-side="L" x="30" y="66" width="18" height="52" rx="6"/>
+        <rect class="wheel" data-side="R" x="152" y="66" width="18" height="52" rx="6"/>
+        <rect class="wheel" data-side="L" x="30" y="170" width="18" height="52" rx="6"/>
+        <rect class="wheel" data-side="R" x="152" y="170" width="18" height="52" rx="6"/>
+        <path class="arrow" data-side="L" transform="translate(14 92)" d="M-6 4 L0 -4 L6 4"/>
+        <path class="arrow" data-side="R" transform="translate(186 92)" d="M-6 4 L0 -4 L6 4"/>
+        <path class="arrow" data-side="L" transform="translate(14 196)" d="M-6 4 L0 -4 L6 4"/>
+        <path class="arrow" data-side="R" transform="translate(186 196)" d="M-6 4 L0 -4 L6 4"/>
+      </svg>
+      <div class="readout">
+        <div class="eyebrow">Command on the car</div>
+        <strong id="sending" class="idle">—</strong>
+        <p id="explain">Waiting for the Bluetooth link.</p>
+      </div>
+      <div class="timeline">
+        <div class="head"><span class="eyebrow">Last 10 seconds</span><span>Sent 10× a second over Bluetooth</span></div>
+        <div class="cells" id="cells" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div class="card control">
+      <div class="pad" id="pad">
+        <span></span>
+        <button class="key" data-cmd="fwd" aria-label="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><kbd>W</kbd></button>
+        <span></span>
+        <button class="key" data-cmd="L" aria-label="Turn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><kbd>A</kbd></button>
+        <button class="stop" id="stopBtn" aria-label="Stop everything">STOP<kbd>SPACE</kbd></button>
+        <button class="key" data-cmd="R" aria-label="Turn right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><kbd>D</kbd></button>
+        <span></span>
+        <button class="key" data-cmd="B" aria-label="Back up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><kbd>S</kbd></button>
+        <span></span>
+      </div>
+      <label class="switch"><input type="checkbox" id="slow" role="switch"> Slow forward</label>
+      <p class="hint">Hold to drive, release to stop. Leaving this tab stops the car.</p>
+    </div>
+
+    <div class="card safety">
+      <div class="head"><span class="eyebrow">Safety layers on the Arduino</span><span>Run on the car itself and override whatever the laptop sends</span></div>
+      <ul class="layers">
+        <li><b>1 · Link watchdog</b><strong>No command for 500 ms</strong><span>Stop</span></li>
+        <li><b>2 · Emergency brake</b><strong>Under 15 cm or TTC under 0.8 s</strong><span>Stop, hold 2 s after clear</span></li>
+        <li><b>3 · IR swerve</b><strong>Obstacle on one side</strong><span>Pivot away from it</span></li>
+        <li><b>4 · Warning</b><strong>Under 40 cm or TTC under 2 s</strong><span>Slow down and beep</span></li>
+        <li><b>5 · Headlights</b><strong>LDR reads dark</strong><span>Lights on</span></li>
+      </ul>
+    </div>
   </section>
 
-  <section aria-label="Tests">
-    <p class="note">The car can't report back over Bluetooth (the HC-05's RXD isn't wired), so each test
-      tells you what to watch and listen for. Tick it when it passes.</p>
-    <div class="tests" id="tests"></div>
-    <p class="hint" style="margin-top:12px"><button id="resetBtn">Clear ticks</button></p>
+  <section id="tests" role="tabpanel" aria-labelledby="tab-tests" hidden>
+    <div class="tests-intro">
+      <p>The car doesn't report back over Bluetooth. Run a test, watch and listen, then tick it.</p>
+      <button id="resetBtn">Clear ticks</button>
+    </div>
+    <div class="tiles" id="tiles"></div>
   </section>
-</main>
+</div>
 
 <script>
-const NAMES = { G: "Go", S: "Slow", X: "Stop", L: "Turn left", R: "Turn right", B: "Back up" };
+const NAMES = { G: "Go", S: "Slow", X: "Stop", L: "Left", R: "Right", B: "Reverse" };
+const EXPLAIN = {
+  G: "All four wheels forward at cruise speed.",
+  S: "All four wheels forward at reduced speed.",
+  X: "Motors off.",
+  L: "Left wheels back, right forward: pivots left on the spot.",
+  R: "Left wheels forward, right back: pivots right on the spot.",
+  B: "All four wheels backward at reduced speed.",
+};
+const WHEELS = { G: [1, 1], S: [1, 1], X: [0, 0], L: [-1, 1], R: [1, -1], B: [-1, -1] };
 const KEYS = { w: "fwd", arrowup: "fwd", s: "B", arrowdown: "B", a: "L", arrowleft: "L", d: "R", arrowright: "R" };
 const TESTS = [
   { id: "wheels", name: "Wheel test", where: "Wheels in the air",
@@ -123,7 +262,7 @@ const TESTS = [
   { id: "ir", name: "IR swerve", where: "Wheels in the air",
     setup: "Ultrasonic clear. Cover the left IR sensor, then the right, then both.",
     steps: [["G", 9]],
-    expect: ["Left covered: left wheels forward, right backward (turns right)", "Right covered: the opposite", "Both covered: stops"] },
+    expect: ["Left covered: turns right (left wheels forward, right back)", "Right covered: the opposite", "Both covered: stops"] },
   { id: "failsafe", name: "Lost-link failsafe", where: "Wheels in the air",
     setup: "Nothing in front. The panel drives for 3 s, then cuts Bluetooth without sending Stop.",
     steps: [["G", 3], ["DROP", 3]],
@@ -136,22 +275,38 @@ const TESTS = [
     setup: "Clear space around the car.",
     steps: [["L", 1], ["X", 1], ["R", 1]],
     expect: ["Pivots left, pauses, pivots right"] },
-  { id: "lights", name: "Headlights", where: "No command needed",
+  { id: "lights", name: "Headlights", where: "No command",
     setup: "Needs both headlight LEDs on A2 and the LDR pot tuned.",
     steps: null,
     expect: ["Cover the LDR: both headlights turn on", "Uncover it: they turn off"] },
 ];
+const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
 
 const $ = (s) => document.querySelector(s);
 let held = null;      // "fwd" | "B" | "L" | "R" while a control is held
 let run = null;       // { test, start, total, dropped }
 let linkState = "connecting";
+let history = Array(40).fill("·");
 
 function post(path, body) {
   return fetch(path, { method: "POST", body }).catch(() => {});
 }
 function store(fn) { try { return fn(localStorage); } catch { return null; } }
+const duration = (t) => t.steps.reduce((a, s) => a + s[1], 0);
 
+// ---- tabs
+function showTab(name) {
+  for (const t of ["drive", "tests"]) {
+    $(`#tab-${t}`).setAttribute("aria-selected", t === name);
+    $(`#${t}`).hidden = t !== name;
+  }
+  store((s) => s.setItem("teleop-tab", name));
+}
+$("#tab-drive").addEventListener("click", () => showTab("drive"));
+$("#tab-tests").addEventListener("click", () => showTab("tests"));
+showTab(store((s) => s.getItem("teleop-tab")) || "drive");
+
+// ---- commands
 function heldCommand() {
   if (!held) return null;
   return held === "fwd" ? ($("#slow").checked ? "S" : "G") : held;
@@ -201,49 +356,76 @@ function release(cmd) {
   renderPad();
 }
 
+// ---- rendering
 function renderPad() {
-  document.querySelectorAll("#pad button[data-cmd]").forEach((b) =>
+  document.querySelectorAll("#pad [data-cmd]").forEach((b) =>
     b.classList.toggle("active", b.dataset.cmd === held));
+}
+
+function renderCar(cmd) {
+  const [l, r] = WHEELS[cmd] || [0, 0];
+  const dir = { L: l, R: r };
+  document.querySelectorAll(".car .wheel").forEach((w) => w.classList.toggle("on", dir[w.dataset.side] !== 0));
+  document.querySelectorAll(".car .arrow").forEach((a) => {
+    const d = dir[a.dataset.side];
+    a.classList.toggle("on", d !== 0);
+    const [x, y] = a.getAttribute("transform").match(/translate\(([\d.]+) ([\d.]+)\)/).slice(1);
+    a.setAttribute("transform", `translate(${x} ${y}) rotate(${d < 0 ? 180 : 0})`);
+  });
+}
+
+function renderCells() {
+  $("#cells").replaceChildren(...history.map((c) => {
+    const i = document.createElement("i");
+    i.className = c;
+    i.textContent = c;
+    return i;
+  }));
 }
 
 function renderTests() {
   const ticks = store((s) => JSON.parse(s.getItem("teleop-ticks") || "{}")) || {};
-  const box = $("#tests");
-  box.replaceChildren(...TESTS.map((t) => {
+  $("#tiles").replaceChildren(...TESTS.map((t) => {
     const el = document.createElement("article");
-    el.className = "card test" + (ticks[t.id] ? " passed" : "");
+    el.className = "card tile" + (ticks[t.id] ? " passed" : "");
+    el.dataset.id = t.id;
     const running = run && run.test === t;
-    const secs = t.steps ? t.steps.reduce((a, s) => a + s[1], 0) : 0;
     el.innerHTML = `
-      <header><h2></h2><span class="chip ${t.where === "On the floor" ? "floor" : ""}"></span></header>
-      <p class="setup"></p>
+      <div class="top"><div><h3></h3><span class="chip"></span></div><button class="tick">${CHECK}</button></div>
+      <p></p>
       <ul>${t.expect.map(() => "<li></li>").join("")}</ul>
-      <div class="row">
-        <span class="progress" aria-live="polite"></span>
-        <span class="row">
-          <label class="pass"><input type="checkbox"> Passed</label>
-          ${t.steps ? `<button class="primary run">${running ? "Stop test" : `Run (${secs} s)`}</button>` : ""}
-        </span>
-      </div>`;
-    el.querySelector("h2").textContent = t.name;
-    el.querySelector(".chip").textContent = t.where;
-    el.querySelector(".setup").textContent = t.setup;
+      ${t.steps ? `<button class="run"><span class="fill"></span><span class="label"></span></button>`
+                : `<div class="manual">Manual check, no command needed</div>`}`;
+    el.querySelector("h3").textContent = t.name;
+    const chip = el.querySelector(".chip");
+    chip.textContent = t.where;
+    chip.classList.toggle("floor", t.where === "On the floor");
+    el.querySelector("p").textContent = t.setup;
     el.querySelectorAll("li").forEach((li, i) => (li.textContent = t.expect[i]));
-    const tick = el.querySelector("input");
-    tick.checked = !!ticks[t.id];
-    tick.addEventListener("change", () => {
-      ticks[t.id] = tick.checked;
+
+    const tick = el.querySelector(".tick");
+    const setTick = (on) => {
+      tick.setAttribute("aria-pressed", on);
+      tick.setAttribute("aria-label", `${t.name}: ${on ? "passed" : "not passed yet"}`);
+      el.classList.toggle("passed", on);
+    };
+    setTick(!!ticks[t.id]);
+    tick.addEventListener("click", () => {
+      ticks[t.id] = !ticks[t.id];
       store((s) => s.setItem("teleop-ticks", JSON.stringify(ticks)));
-      el.classList.toggle("passed", tick.checked);
+      setTick(ticks[t.id]);
     });
+
     const btn = el.querySelector(".run");
     if (btn) {
+      btn.querySelector(".label").textContent = running ? "Stop test" : `Run test · ${duration(t)} s`;
+      btn.classList.toggle("running", !!running);
       btn.disabled = !running && linkState !== "connected";
       btn.addEventListener("click", () => {
         if (running) { stopAll(); return; }
         held = null; renderPad();
         finishRun();
-        run = { test: t, start: performance.now(), total: secs, dropped: false };
+        run = { test: t, start: performance.now(), total: duration(t), dropped: false };
         renderTests();
       });
     }
@@ -253,9 +435,11 @@ function renderTests() {
 
 function renderProgress() {
   if (!run) return;
-  const left = Math.max(0, run.total - (performance.now() - run.start) / 1000);
-  const card = [...document.querySelectorAll(".test")][TESTS.indexOf(run.test)];
-  if (card) card.querySelector(".progress").textContent = `Running… ${left.toFixed(0)} s left`;
+  const elapsed = (performance.now() - run.start) / 1000;
+  const el = document.querySelector(`.tile[data-id="${run.test.id}"]`);
+  if (!el) return;
+  el.querySelector(".fill").style.width = `${Math.min(100, (elapsed / run.total) * 100)}%`;
+  el.querySelector(".label").textContent = `Stop test · ${Math.max(0, Math.ceil(run.total - elapsed))} s`;
 }
 
 // Resend the active command every 150 ms; the server turns silence into X after 400 ms.
@@ -266,25 +450,35 @@ setInterval(() => {
 }, 150);
 
 async function pollStatus() {
+  const sending = $("#sending");
+  let cmd = null;
   try {
-    const r = await fetch("/status");
-    const s = await r.json();
+    const s = await (await fetch("/status")).json();
     if (s.state !== linkState) { linkState = s.state; renderTests(); }
     $("#pill").dataset.state = s.state;
-    $("#state").textContent = { connected: "Connected", connecting: "Connecting…", disconnected: "Disconnected" }[s.state];
-    $("#error").textContent = s.state === "connecting" && s.error ? `Last try: ${s.error}` : "";
+    $("#state").textContent = {
+      connected: "Connected",
+      connecting: s.error ? `Connecting… (${s.error})` : "Connecting…",
+      disconnected: "Disconnected",
+    }[s.state];
     $("#linkBtn").textContent = s.state === "disconnected" ? "Connect" : "Disconnect";
-    $("#sending").textContent = s.state === "connected" ? NAMES[s.command] : "Nothing (not connected)";
+    if (s.state === "connected") cmd = s.command;
   } catch {
     linkState = "down";
     $("#pill").dataset.state = "down";
-    $("#state").textContent = "Panel server isn't running";
-    $("#error").textContent = "Start it with: /usr/bin/python3 teleop.py";
+    $("#state").textContent = "Server not running: /usr/bin/python3 teleop.py";
   }
+  sending.textContent = cmd ? NAMES[cmd] : "—";
+  sending.classList.toggle("idle", !cmd || cmd === "X");
+  $("#explain").textContent = cmd ? EXPLAIN[cmd] : "Waiting for the Bluetooth link.";
+  renderCar(cmd);
+  history = [...history.slice(1), cmd || "·"];
+  renderCells();
 }
-setInterval(pollStatus, 500);
+setInterval(pollStatus, 250);
 pollStatus();
 
+// ---- input
 $("#linkBtn").addEventListener("click", () => {
   stopAll();
   post("/link", linkState === "disconnected" ? "on" : "off").then(pollStatus);
@@ -295,7 +489,7 @@ $("#resetBtn").addEventListener("click", () => {
 });
 $("#stopBtn").addEventListener("click", stopAll);
 
-document.querySelectorAll("#pad button[data-cmd]").forEach((b) => {
+document.querySelectorAll("#pad [data-cmd]").forEach((b) => {
   const cmd = b.dataset.cmd;
   b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(cmd); });
   for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => release(cmd));
@@ -316,6 +510,7 @@ window.addEventListener("blur", stopAll);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopAll(); });
 
 renderTests();
+renderCells();
 </script>
 </body>
 </html>
