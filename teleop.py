@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HC05_MAC = "00:25:05:31:5C:21"
-COMMANDS = "GSXLRB"
+COMMANDS = "GSXLRBCV"  # C cruise control (P04), V vehicle following (P13)
 LIGHT_MODES = "AOF"  # headlights: auto (LDR), on, off
 RESEND_S = 0.1   # the car expects a command about every 100 ms
 HOLD_S = 0.4     # a command the browser hasn't refreshed within this long turns into X

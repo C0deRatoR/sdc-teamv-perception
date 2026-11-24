@@ -71,10 +71,26 @@ Bench test without Bluetooth: plug the Arduino in over USB and use `--car /dev/t
 
 A browser panel for driving the car by hand (hold W/A/S/D or the arrow keys; Space or Esc stops) and
 for running each hardware test: wheels, slow-down warning, emergency brake, IR swerve, lost-link
-failsafe, floor drive and turns. It talks to the HC-05 directly, so no `rfcomm bind` is needed, but
+failsafe, floor drive, turns, cruise control, following and headlights. It talks to the HC-05 directly, so no `rfcomm bind` is needed, but
 it must run on the system Python because uv's Python has no Bluetooth sockets. The HC-05 takes one
 connection at a time: press **Disconnect** in the panel (or quit it) before running `main.py --car`.
 The car doesn't report back over Bluetooth, so the panel tells you what to watch for in each test.
+
+### Self-drive modes (no phone needed)
+
+These run on the Arduino's own sensors. The laptop only keeps the mode alive: hold **Cruise** (`C`)
+or **Follow** (`V`) in the panel, and releasing it stops the car, like the drive keys. The safety
+layers (link watchdog, emergency brake, IR) still override both.
+
+| Mode | Spec | What it does | Left out vs the spec |
+|---|---|---|---|
+| `C` Cruise | P04 ACC | Full speed on a clear road. With something ahead, a PD controller on the ultrasonic gap slows the car and holds 30 cm behind it. | Encoders, BLDC, set-speed buttons, OLED, Kalman filter. Speed is set by PWM, not measured. |
+| `V` Follow | P13 | Same 30 cm gap behind a lead. When only one IR sees the lead, pivots towards it. Nothing within 1 m: waits. | Camera and ArUco marker, gap predictor. Bearing is just "left IR / right IR". |
+| Headlights on Auto | P10 | On after the LDR reads dark for 1 s, off after 3 s of light, so shadows don't flicker them. | BH1750 lux readings, camera high/low beam dip, PWM fades (A2 has no PWM). |
+
+The gap is half the spec's 50 cm to suit this small car, and stays above the 15 cm emergency-brake
+distance. Tune `GAP_KP` and `GAP_KD` in `car.ino` on the floor. In Follow, a wall at a front corner
+looks like the lead, so use a clear floor.
 
 ## How it works
 

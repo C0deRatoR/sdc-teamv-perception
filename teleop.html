@@ -75,6 +75,7 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 .cells i.S { background: var(--accent-soft); color: var(--accent); }
 .cells i.L, .cells i.R { background: color-mix(in srgb, var(--violet) 22%, transparent); color: var(--violet); }
 .cells i.B { background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--amber); }
+.cells i.C, .cells i.V { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
 
 .control { padding: 28px; display: grid; gap: 24px; justify-items: center; align-content: start; }
 .pad { display: grid; grid-template-columns: repeat(3, 80px); grid-template-rows: repeat(3, 80px); gap: 10px;
@@ -107,6 +108,8 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 .horn kbd { font: 600 10px/1 system-ui, sans-serif; color: var(--muted); }
 .horn.active { background: var(--amber); color: #fff; box-shadow: none; }
 .horn.active kbd { color: inherit; opacity: .8; }
+.modes { display: inline-flex; gap: 8px; }
+.horn.mode.active { background: var(--ok); }
 .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--key); }
 .seg button { padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 550; color: var(--muted); }
 .seg button[aria-checked="true"] { background: var(--raise); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -233,6 +236,12 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
       <label class="switch"><input type="checkbox" id="slow" role="switch"> Slow forward</label>
       <p class="hint">Hold to drive, release to stop. Leaving this tab stops the car.</p>
       <div class="extras">
+        <div class="row"><span>Self-drive</span>
+          <div class="modes">
+            <button class="horn mode" data-cmd="C" title="P04 adaptive cruise control: cruise, or hold 30 cm behind whatever is ahead">Cruise <kbd>C</kbd></button>
+            <button class="horn mode" data-cmd="V" title="P13 vehicle following: hold 30 cm behind a lead, turn towards it, wait if it's lost">Follow <kbd>V</kbd></button>
+          </div>
+        </div>
         <div class="row"><span>Buzzer</span><button class="horn" id="hornBtn">Hold to sound <kbd>H</kbd></button></div>
         <div class="row"><span>Headlights</span>
           <div class="seg" role="radiogroup" aria-label="Headlights">
@@ -249,7 +258,7 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
         <li><b>2 · Emergency brake</b><strong>Under 15 cm or TTC under 0.8 s</strong><span>Stop, hold 2 s after clear</span></li>
         <li><b>3 · IR swerve</b><strong>Obstacle on one side</strong><span>Pivot away from it</span></li>
         <li><b>4 · Warning</b><strong>Under 40 cm or TTC under 2 s</strong><span>Slow down and beep</span></li>
-        <li><b>5 · Headlights</b><strong>LDR reads dark</strong><span>Lights on (Auto mode)</span></li>
+        <li><b>5 · Headlights</b><strong>LDR dark for 1 s</strong><span>Lights on (Auto mode), off after 3 s of light</span></li>
       </ul>
     </div>
   </section>
@@ -264,7 +273,7 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 </div>
 
 <script>
-const NAMES = { G: "Go", S: "Slow", X: "Stop", L: "Left", R: "Right", B: "Reverse" };
+const NAMES = { G: "Go", S: "Slow", X: "Stop", L: "Left", R: "Right", B: "Reverse", C: "Cruise", V: "Follow" };
 const EXPLAIN = {
   G: "All four wheels forward at cruise speed.",
   S: "All four wheels forward at reduced speed.",
@@ -272,9 +281,12 @@ const EXPLAIN = {
   L: "Left wheels back, right forward: pivots left on the spot.",
   R: "Left wheels forward, right back: pivots right on the spot.",
   B: "All four wheels backward at reduced speed.",
+  C: "P04 cruise control: full speed on a clear road, slows to hold 30 cm behind anything ahead.",
+  V: "P13 following: holds 30 cm behind the lead, turns towards it, waits if it's lost.",
 };
-const WHEELS = { G: [1, 1], S: [1, 1], X: [0, 0], L: [-1, 1], R: [1, -1], B: [-1, -1] };
-const KEYS = { w: "fwd", arrowup: "fwd", s: "B", arrowdown: "B", a: "L", arrowleft: "L", d: "R", arrowright: "R" };
+// C and V show forward; the car may actually be stopped or turning, it doesn't report back.
+const WHEELS = { G: [1, 1], S: [1, 1], X: [0, 0], L: [-1, 1], R: [1, -1], B: [-1, -1], C: [1, 1], V: [1, 1] };
+const KEYS = { w: "fwd", arrowup: "fwd", s: "B", arrowdown: "B", a: "L", arrowleft: "L", d: "R", arrowright: "R", c: "C", v: "V" };
 const TESTS = [
   { id: "wheels", name: "Wheel test", where: "Wheels in the air",
     setup: "Nothing within 50 cm of the ultrasonic sensor.",
@@ -304,15 +316,23 @@ const TESTS = [
     setup: "Clear space around the car.",
     steps: [["L", 1], ["X", 1], ["R", 1]],
     expect: ["Pivots left, pauses, pivots right"] },
-  { id: "lights", name: "Headlights", where: "No command",
-    setup: "Needs both headlight LEDs on A2 and the LDR pot tuned.",
+  { id: "acc", name: "P04 cruise control", where: "On the floor",
+    setup: "About 2 m clear. Hold a box on the floor 1 m ahead, let the car close in, then walk the box forward slowly, stop, and walk again.",
+    steps: [["C", 15]],
+    expect: ["Full speed while the box is far away", "Slows as it closes and stops about 30 cm behind it", "Moves off again when the box moves away"] },
+  { id: "follow", name: "P13 vehicle following", where: "On the floor",
+    setup: "Box about 60 cm ahead. Walk it away slowly, then slide it to one side near the front corner, then lift it away.",
+    steps: [["V", 15]],
+    expect: ["Follows and stops about 30 cm behind", "Box at a front corner: pivots towards it", "Box gone (nothing within 1 m): waits"] },
+  { id: "lights", name: "P10 headlights", where: "No command",
+    setup: "Needs both headlight LEDs on A2 and the LDR pot tuned. Headlights on Auto.",
     steps: null,
-    expect: ["Cover the LDR: both headlights turn on", "Uncover it: they turn off"] },
+    expect: ["Wave a hand over the LDR: nothing happens", "Cover it for over 1 s: both headlights turn on", "Uncover it: they stay on about 3 s, then turn off"] },
 ];
 const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
 
 const $ = (s) => document.querySelector(s);
-let held = null;      // "fwd" | "B" | "L" | "R" while a control is held
+let held = null;      // "fwd" | "B" | "L" | "R" | "C" | "V" while a control is held
 let hornHeld = false;
 let run = null;       // { test, start, total, dropped }
 let linkState = "connecting";
@@ -389,7 +409,7 @@ function release(cmd) {
 
 // ---- rendering
 function renderPad() {
-  document.querySelectorAll("#pad [data-cmd]").forEach((b) =>
+  document.querySelectorAll("[data-cmd]").forEach((b) =>
     b.classList.toggle("active", b.dataset.cmd === held));
 }
 
@@ -543,7 +563,7 @@ for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) hornBtn.a
 document.querySelectorAll(".seg [data-light]").forEach((b) =>
   b.addEventListener("click", () => post("/lights", b.dataset.light).then(pollStatus)));
 
-document.querySelectorAll("#pad [data-cmd]").forEach((b) => {
+document.querySelectorAll("[data-cmd]").forEach((b) => {
   const cmd = b.dataset.cmd;
   b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(cmd); });
   for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => release(cmd));

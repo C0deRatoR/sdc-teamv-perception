@@ -2,6 +2,8 @@
 //
 // The laptop runs the vision model and sends one-letter commands over the HC-05 (or USB):
 //   G go, S slow, X stop, L turn left, R turn right, B back up
+//   C cruise control (P04 ACC): cruise when the road is clear, hold a gap behind anything ahead
+//   V vehicle following (P13): hold the gap behind a lead and turn towards it when an IR sees it
 // plus two extras that don't change driving: H horn (resend while held), and headlights
 // A auto (LDR), O on, F off (latched).
 // It should resend the current command every ~100 ms. The Uno also keeps its own safety rules,
@@ -10,7 +12,7 @@
 //   - ultrasonic: too close or TTC low  -> brake, held until 2 s clear (P03 AEB / P07 stop)
 //   - ultrasonic: getting close         -> slow + beeping (P03 warning)
 //   - IR obstacle on one side           -> turn away from it (P16)
-//   - LDR says dark                     -> headlights on
+//   - LDR dark for 1 s / light for 3 s  -> headlights on / off (P10, no flicker from shadows)
 // Bench test without the laptop: Arduino IDE Serial Monitor at 115200, send "G". The wheels run for
 // 0.5 s and stop (failsafe). The monitor also prints sensor readings 5 times a second.
 //
@@ -51,6 +53,14 @@ const unsigned long BRAKE_HOLD_MS = 2000;           // (spec P07) path must stay
 const unsigned long PING_INTERVAL_MS = 60;          // HC-SR04 needs ~60 ms between pings
 const unsigned long HORN_HOLD_MS = 250;             // horn stops this long after the last H
 const float NO_ECHO_CM = 999;
+// P04 / P13 gap keeping (spec: 50 cm behind a lead; halved for this car, and kept above BRAKE_CM).
+// No wheel encoders, so this is a PD controller on the ultrasonic gap that sets PWM directly.
+// Tune GAP_KP / GAP_KD on the floor: raise KP if it lags behind the lead, raise KD if it overshoots.
+const float GAP_CM = 30;
+const float GAP_KP = 4;          // PWM per cm of extra gap
+const float GAP_KD = 1;          // PWM per cm/s of closing speed
+const float FOLLOW_LOST_CM = 100; // V mode: nothing this close ahead means the lead is lost -> wait
+const unsigned long DARK_ON_MS = 1000, LIGHT_OFF_MS = 3000;  // P10 headlight delays
 const uint8_t IR_BLOCKED = LOW;  // most IR obstacle modules pull OUT low when they see something
 const uint8_t LDR_DARK = HIGH;   // flip if the headlights come on in the light
 
@@ -80,7 +90,7 @@ void drive(int left, int right) {  // -255..255 per side
 void readCommands(unsigned long now) {
   while (bt.available() || Serial.available()) {
     char c = toupper(bt.available() ? bt.read() : Serial.read());
-    if (c && strchr("GSXLRB", c)) {
+    if (c && strchr("GSXLRBCV", c)) {
       command = c;
       lastCommandMs = now;
     } else if (c == 'H') {
@@ -126,6 +136,30 @@ float ttcS() {
   return closingCmPerS > 5 ? distanceCm / closingCmPerS : 999;  // not closing in -> no collision
 }
 
+// Forward PWM that holds GAP_CM behind whatever is ahead. A clear road (no echo) gives a huge gap
+// error, which clamps to CRUISE_PWM: that is ACC's speed mode. Below SLOW_PWM the TT motors stall,
+// so anything less is 0.
+int gapPwm() {
+  float error = distanceCm - GAP_CM;
+  float pwm = SLOW_PWM + GAP_KP * error - GAP_KD * closingCmPerS;
+  if (error <= 0 || pwm < SLOW_PWM) return 0;
+  return min(pwm, (float)CRUISE_PWM);
+}
+
+// Auto headlights only change after the LDR has read the other way for a while, so a passing
+// shadow or a flash of light doesn't flicker them.
+bool autoHeadlights(unsigned long now) {
+  static bool on = false;
+  static unsigned long agreedMs = 0;
+  bool dark = digitalRead(LDR_DO) == LDR_DARK;
+  if (dark == on) {
+    agreedMs = now;
+  } else if (now - agreedMs > (dark ? DARK_ON_MS : LIGHT_OFF_MS)) {
+    on = dark;
+  }
+  return on;
+}
+
 void setBuzzer(bool on) {
   static bool wasOn = false;
   if (on == wasOn) return;  // re-calling tone() every loop makes it click
@@ -166,8 +200,10 @@ void loop() {
   updateRange(now);
 
   float ttc = ttcS();
+  bool gapMode = command == 'C' || command == 'V';
   bool danger = distanceCm < BRAKE_CM || ttc < BRAKE_TTC_S;
-  bool warn = distanceCm < WARN_CM || ttc < WARN_TTC_S;
+  // In C/V the gap controller does the slowing down, so the warning zone would only add beeping.
+  bool warn = !gapMode && (distanceCm < WARN_CM || ttc < WARN_TTC_S);
   if (danger) {
     braking = true;
     lastDangerMs = now;
@@ -178,7 +214,7 @@ void loop() {
   bool irR = digitalRead(IR_RIGHT) == IR_BLOCKED;
   bool linkLost = now - lastCommandMs > LINK_TIMEOUT_MS;
   if (linkLost) command = 'X';  // so the status line shows the failsafe stop
-  bool wantsForward = !linkLost && strchr("GSLR", command);
+  bool wantsForward = !linkLost && strchr("GSLRCV", command);
 
   // Highest priority first. Only forward motion is blocked: the sensors all face forward.
   int left = 0, right = 0;
@@ -188,20 +224,27 @@ void loop() {
     left = right = -SLOW_PWM;
   } else if (braking || (irL && irR)) {
     // stop
+  } else if (command == 'V' && (irL || irR)) {
+    // The lead has moved off to one side: pivot towards it, not away like the swerve below.
+    left = irL ? -TURN_PWM : TURN_PWM; right = -left;
   } else if (irL || (command == 'R' && !irR)) {
     left = TURN_PWM; right = -TURN_PWM;
   } else if (irR || command == 'L') {
     left = -TURN_PWM; right = TURN_PWM;
+  } else if (command == 'V' && distanceCm > FOLLOW_LOST_CM) {
+    // lead lost: wait for it to come back into view
+  } else if (gapMode) {
+    left = right = gapPwm();
   } else {
     left = right = (command == 'S' || warn) ? SLOW_PWM : CRUISE_PWM;
   }
   drive(left, right);
 
-  bool slowed = left == SLOW_PWM && right == SLOW_PWM;
+  bool slowed = left == right && left > 0 && left < CRUISE_PWM;
   digitalWrite(LED_RED, left == 0 && right == 0);
   digitalWrite(LED_YELLOW, slowed);
-  bool dark = digitalRead(LDR_DO) == LDR_DARK;
-  digitalWrite(HEADLIGHTS, lightMode == 'O' || (lightMode == 'A' && dark));
+  bool autoOn = autoHeadlights(now);  // called every loop so its timer keeps running
+  digitalWrite(HEADLIGHTS, lightMode == 'O' || (lightMode == 'A' && autoOn));
   bool horn = hornHeard && now - lastHornMs < HORN_HOLD_MS;
   bool beepPhase = (now / 125) % 2;  // 4 Hz beeping for the warning
   setBuzzer(horn || (wantsForward && (braking || (warn && beepPhase))));
