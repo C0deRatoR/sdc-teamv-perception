@@ -140,7 +140,11 @@ def main() -> None:
         cv2.imshow(WINDOW, annotated)
 
         key = cv2.waitKey(1) & 0xFF
-        if key == ord("q") or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+        try:
+            closed = cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1
+        except cv2.error:  # the Qt backend raises instead of returning 0 once the window is closed
+            closed = True
+        if key == ord("q") or closed:
             break
         if key == ord("c"):
             ok_calibration, message = pipeline.calibrate(result.detections)
