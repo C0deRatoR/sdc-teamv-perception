@@ -522,8 +522,32 @@ function renderProgress() {
   el.querySelector(".label").textContent = `Stop test · ${Math.max(0, Math.ceil(run.total - elapsed))} s`;
 }
 
+// ---- gamepad (Xbox layout): left stick or D-pad drives, B stops, A horn, Y cruise, X follow
+const STICK_DEADZONE = 0.5;
+const PAD_AUTO = { 3: "C", 2: "V" };
+let padDir = null;
+let padPrev = [];
+function pollPad() {
+  const gp = [...navigator.getGamepads()].find(Boolean);
+  const down = (i) => !!gp?.buttons[i]?.pressed;
+  const pressed = (i) => down(i) && !padPrev[i];
+  const [x, y] = gp ? gp.axes : [0, 0];
+  const dir = down(12) || y < -STICK_DEADZONE ? "fwd" : down(13) || y > STICK_DEADZONE ? "B"
+    : down(14) || x < -STICK_DEADZONE ? "L" : down(15) || x > STICK_DEADZONE ? "R" : null;
+  if (dir !== padDir) {
+    if (padDir) release(padDir);
+    if (dir) press(dir);
+    padDir = dir;
+  }
+  if (pressed(1)) stopAll();
+  if (down(0) !== !!padPrev[0]) setHorn(down(0));
+  for (const i in PAD_AUTO) if (pressed(i)) toggleAuto(PAD_AUTO[i]);
+  padPrev = gp ? gp.buttons.map((b) => b.pressed) : [];
+}
+
 // Resend the active command every 150 ms; the server turns silence into X after 400 ms.
 setInterval(() => {
+  pollPad();
   const cmd = runCommand() ?? heldCommand();
   if (cmd) post("/cmd", cmd);
   if (hornHeld) post("/horn", "");

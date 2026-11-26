@@ -71,7 +71,9 @@ Bench test without Bluetooth: plug the Arduino in over USB and use `--car /dev/t
 
 A browser panel for driving the car by hand (hold W/A/S/D or the arrow keys; Space or Esc stops) and
 for running each hardware test: wheels, slow-down warning, emergency brake, IR swerve, lost-link
-failsafe, floor drive, turns, cruise control, following and headlights. It talks to the HC-05 directly, so no `rfcomm bind` is needed, but
+failsafe, floor drive, turns, cruise control, following and headlights. A USB gamepad (Xbox layout)
+works too: left stick or D-pad drives, B stops, A is the horn, Y toggles cruise and X toggles following;
+press any button once after opening the page so the browser exposes it. It talks to the HC-05 directly, so no `rfcomm bind` is needed, but
 it must run on the system Python because uv's Python has no Bluetooth sockets. The HC-05 takes one
 connection at a time: press **Disconnect** in the panel (or quit it) before running `main.py --car`.
 The car doesn't report back over Bluetooth, so the panel tells you what to watch for in each test.
