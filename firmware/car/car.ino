@@ -19,8 +19,8 @@
 // WIRING
 //   Power:  2x18650 (+) -> rocker switch -> L298N 12V;  (-) -> L298N GND.
 //           L298N 5V (5V-EN jumper ON) -> Uno 5V.  All grounds joined.
-//   L298N:  ENA->D5  IN1->D7  IN2->D8   (left motors, OUT1/OUT2, both left motors in parallel)
-//           ENB->D6  IN3->D12 IN4->D13  (right motors, OUT3/OUT4, both right motors in parallel)
+//   L298N:  ENA->D5  IN1->D7  IN2->D8   (right motors, OUT1/OUT2, both right motors in parallel)
+//           ENB->D6  IN3->D12 IN4->D13  (left motors, OUT3/OUT4, both left motors in parallel)
 //           Remove the ENA/ENB jumper caps so the Uno controls speed.
 //   HC-SR04: VCC->5V  GND  TRIG->A0  ECHO->A1
 //   IR left: OUT->D2   IR right: OUT->D3   (VCC->5V, GND)
@@ -33,8 +33,8 @@
 #include <SoftwareSerial.h>
 
 // Pins
-const uint8_t ENA = 5, IN1 = 7, IN2 = 8;    // left motors
-const uint8_t ENB = 6, IN3 = 12, IN4 = 13;  // right motors
+const uint8_t ENA = 5, IN1 = 7, IN2 = 8;    // right motors
+const uint8_t ENB = 6, IN3 = 12, IN4 = 13;  // left motors
 const uint8_t TRIG = A0, ECHO = A1;
 const uint8_t IR_LEFT = 2, IR_RIGHT = 3;
 const uint8_t BUZZER = 9;
@@ -83,8 +83,8 @@ void setMotor(uint8_t en, uint8_t a, uint8_t b, int speed) {
 }
 
 void drive(int left, int right) {  // -255..255 per side
-  setMotor(ENA, IN1, IN2, FLIP_LEFT ? -left : left);
-  setMotor(ENB, IN3, IN4, FLIP_RIGHT ? -right : right);
+  setMotor(ENB, IN3, IN4, FLIP_LEFT ? -left : left);
+  setMotor(ENA, IN1, IN2, FLIP_RIGHT ? -right : right);
 }
 
 void readCommands(unsigned long now) {
