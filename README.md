@@ -75,6 +75,11 @@ failsafe, floor drive, turns, cruise control, following and headlights. It talks
 it must run on the system Python because uv's Python has no Bluetooth sockets. The HC-05 takes one
 connection at a time: press **Disconnect** in the panel (or quit it) before running `main.py --car`.
 The car doesn't report back over Bluetooth, so the panel tells you what to watch for in each test.
+With the Uno's USB cable in the laptop, the panel also shows what the car senses (ultrasonic distance,
+both IR sensors, braking), read from the Uno's status lines (`--uno` picks another port).
+**Autopilot** buttons latch instead of needing a held key: **Auto** (`P`) drives forward and lets the
+Arduino slow, brake and swerve on its own, **Cruise** (`C`) and **Follow** (`V`) run P04 and P13.
+Space, Esc or switching away from the tab stops them.
 
 ### Self-drive modes (no phone needed)
 

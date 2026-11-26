@@ -12,12 +12,16 @@ own 500 ms failsafe stops it.
 import argparse
 import json
 import socket
+import termios
 import threading
 import time
+import tty
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HC05_MAC = "00:25:05:31:5C:21"
+UNO_PORT = "/dev/ttyACM0"
+SENSORS_STALE_S = 1.0  # the Uno prints a status line every 200 ms
 COMMANDS = "GSXLRBCV"  # C cruise control (P04), V vehicle following (P13)
 LIGHT_MODES = "AOF"  # headlights: auto (LDR), on, off
 RESEND_S = 0.1   # the car expects a command about every 100 ms
@@ -87,14 +91,56 @@ class Link:
                 sock.close()
 
 
-def make_handler(link: Link) -> type[BaseHTTPRequestHandler]:
+def parse_status(line: str) -> dict[str, object] | None:
+    """One Uno status line, e.g. 'cmd=G d=42cm ttc=1.5 irL=0 irR=1 dark=0 brake=0'. None if garbled."""
+    fields = dict(part.split("=", 1) for part in line.split() if "=" in part)
+    try:
+        return {"cmd": fields["cmd"], "distance_cm": round(float(fields["d"].removesuffix("cm"))),
+                "ir_left": fields["irL"] == "1", "ir_right": fields["irR"] == "1", "braking": fields["brake"] == "1"}
+    except (KeyError, ValueError):
+        return None
+
+
+class Telemetry:
+    """Reads the Uno's status lines from its USB cable. The HC-05 is wired one-way, so this is the only way back."""
+
+    def __init__(self, port: str) -> None:
+        self.port = port
+        self._reading: tuple[float, dict[str, object]] | None = None
+
+    def latest(self) -> dict[str, object] | None:
+        reading = self._reading
+        return reading[1] if reading and time.monotonic() - reading[0] < SENSORS_STALE_S else None
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self) -> None:
+        while True:
+            try:
+                # Opening the port resets the Uno, which stops the car for a moment; that's safe.
+                with open(self.port, "rb", buffering=0) as port:
+                    tty.setraw(port.fileno())
+                    attrs = termios.tcgetattr(port.fileno())
+                    attrs[4] = attrs[5] = termios.B115200
+                    termios.tcsetattr(port.fileno(), termios.TCSANOW, attrs)
+                    for raw in port:
+                        status = parse_status(raw.decode(errors="replace"))
+                        if status:
+                            self._reading = (time.monotonic(), status)
+            except OSError:
+                pass  # no cable, or it was unplugged: the panel shows the sensors as unavailable
+            time.sleep(RETRY_S)
+
+
+def make_handler(link: Link, telemetry: Telemetry) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             if self.path == "/":
                 self._reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/status":
                 body = {"state": link.state, "error": link.error, "command": link.current(),
-                        "lights": link.lights, "horn": link.horn_on()}
+                        "lights": link.lights, "horn": link.horn_on(), "sensors": telemetry.latest()}
                 self._reply(200, json.dumps(body).encode(), "application/json")
             else:
                 self._reply(404, b"not found", "text/plain")
@@ -133,13 +179,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mac", default=HC05_MAC, help="HC-05 Bluetooth address")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--uno", default=UNO_PORT, help="the Uno's USB serial port, for live sensor readings")
     args = parser.parse_args()
     if not hasattr(socket, "AF_BLUETOOTH"):
         raise SystemExit("This Python has no Bluetooth sockets. Run it with /usr/bin/python3 teleop.py")
 
     link = Link(args.mac)
     link.start()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(link))
+    telemetry = Telemetry(args.uno)
+    telemetry.start()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(link, telemetry))
     print(f"Car control panel: http://127.0.0.1:{args.port}  (Ctrl+C to quit)")
     try:
         server.serve_forever()

@@ -110,6 +110,9 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 .horn.active kbd { color: inherit; opacity: .8; }
 .modes { display: inline-flex; gap: 8px; }
 .horn.mode.active { background: var(--ok); }
+.extras .row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.row.stack .modes { display: grid; grid-template-columns: repeat(3, 1fr); }
+.row.stack .horn { justify-content: center; padding-inline: 8px; }
 .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--key); }
 .seg button { padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 550; color: var(--muted); }
 .seg button[aria-checked="true"] { background: var(--raise); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -129,6 +132,10 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 .layers b { font-size: 12px; color: var(--muted); font-weight: 600; }
 .layers strong { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .layers span { font-size: 13px; color: var(--muted); }
+.layers.four { grid-template-columns: repeat(4, 1fr); }
+.layers .warn strong { color: var(--amber); }
+.layers .alert strong { color: var(--stop); }
+.layers.off strong { color: var(--muted); }
 
 /* Tests tab */
 .tests-intro { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -156,7 +163,7 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 
 @media (max-width: 960px) {
   .drive { grid-template-columns: 1fr; }
-  .layers { grid-template-columns: repeat(2, 1fr); }
+  .layers, .layers.four { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
   .shell { padding: 16px 16px 40px; }
@@ -169,7 +176,7 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
   .cells i:nth-child(-n+20) { display: none; }
   .control, .safety { padding: 20px; }
   .pad { grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(3, 72px); }
-  .layers { grid-template-columns: 1fr; }
+  .layers, .layers.four { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -236,10 +243,11 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
       <label class="switch"><input type="checkbox" id="slow" role="switch"> Slow forward</label>
       <p class="hint">Hold to drive, release to stop. Leaving this tab stops the car.</p>
       <div class="extras">
-        <div class="row"><span>Self-drive</span>
+        <div class="row stack"><span>Autopilot · click to start, Space to stop</span>
           <div class="modes">
-            <button class="horn mode" data-cmd="C" title="P04 adaptive cruise control: cruise, or hold 30 cm behind whatever is ahead">Cruise <kbd>C</kbd></button>
-            <button class="horn mode" data-cmd="V" title="P13 vehicle following: hold 30 cm behind a lead, turn towards it, wait if it's lost">Follow <kbd>V</kbd></button>
+            <button class="horn mode" data-auto="G" title="Drives forward on its own: slows and beeps near obstacles, brakes under 15 cm, swerves away from an IR hit">Auto <kbd>P</kbd></button>
+            <button class="horn mode" data-auto="C" title="P04 adaptive cruise control: cruise, or hold 30 cm behind whatever is ahead">Cruise <kbd>C</kbd></button>
+            <button class="horn mode" data-auto="V" title="P13 vehicle following: hold 30 cm behind a lead, turn towards it, wait if it's lost">Follow <kbd>V</kbd></button>
           </div>
         </div>
         <div class="row"><span>Buzzer</span><button class="horn" id="hornBtn">Hold to sound <kbd>H</kbd></button></div>
@@ -249,6 +257,16 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="card safety">
+      <div class="head"><span class="eyebrow">What the car senses</span><span id="sensorsNote"></span></div>
+      <ul class="layers four off" id="sensors">
+        <li id="sDist"><b>Ultrasonic · ahead</b><strong>—</strong><span>Slows under 40 cm, brakes under 15 cm</span></li>
+        <li id="sIrL"><b>IR · left</b><strong>—</strong><span>Blocked: pivots right</span></li>
+        <li id="sIrR"><b>IR · right</b><strong>—</strong><span>Blocked: pivots left</span></li>
+        <li id="sCar"><b>Arduino is doing</b><strong>—</strong><span>After its safety layers</span></li>
+      </ul>
     </div>
 
     <div class="card safety">
@@ -286,7 +304,8 @@ const EXPLAIN = {
 };
 // C and V show forward; the car may actually be stopped or turning, it doesn't report back.
 const WHEELS = { G: [1, 1], S: [1, 1], X: [0, 0], L: [-1, 1], R: [1, -1], B: [-1, -1], C: [1, 1], V: [1, 1] };
-const KEYS = { w: "fwd", arrowup: "fwd", s: "B", arrowdown: "B", a: "L", arrowleft: "L", d: "R", arrowright: "R", c: "C", v: "V" };
+const KEYS = { w: "fwd", arrowup: "fwd", s: "B", arrowdown: "B", a: "L", arrowleft: "L", d: "R", arrowright: "R" };
+const AUTO_KEYS = { p: "G", c: "C", v: "V" };
 const TESTS = [
   { id: "wheels", name: "Wheel test", where: "Wheels in the air",
     setup: "Nothing within 50 cm of the ultrasonic sensor.",
@@ -332,7 +351,8 @@ const TESTS = [
 const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
 
 const $ = (s) => document.querySelector(s);
-let held = null;      // "fwd" | "B" | "L" | "R" | "C" | "V" while a control is held
+let held = null;      // "fwd" | "B" | "L" | "R" while a control is held
+let latched = null;   // "G" | "C" | "V" while an autopilot mode is on
 let hornHeld = false;
 let run = null;       // { test, start, total, dropped }
 let linkState = "connecting";
@@ -358,7 +378,7 @@ showTab(store((s) => s.getItem("teleop-tab")) || "drive");
 
 // ---- commands
 function heldCommand() {
-  if (!held) return null;
+  if (!held) return latched;
   return held === "fwd" ? ($("#slow").checked ? "S" : "G") : held;
 }
 
@@ -389,6 +409,7 @@ function finishRun() {
 
 function stopAll() {
   held = null;
+  latched = null;
   setHorn(false);
   finishRun();
   post("/cmd", "X");
@@ -398,6 +419,14 @@ function stopAll() {
 function press(cmd) {
   if (run) finishRun();   // taking manual control cancels a running test
   held = cmd;
+  latched = null;
+  renderPad();
+}
+function toggleAuto(cmd) {
+  if (run) finishRun();
+  held = null;
+  latched = latched === cmd ? null : cmd;
+  if (!latched) post("/cmd", "X");
   renderPad();
 }
 function release(cmd) {
@@ -409,8 +438,8 @@ function release(cmd) {
 
 // ---- rendering
 function renderPad() {
-  document.querySelectorAll("[data-cmd]").forEach((b) =>
-    b.classList.toggle("active", b.dataset.cmd === held));
+  document.querySelectorAll("[data-cmd], [data-auto]").forEach((b) =>
+    b.classList.toggle("active", b.dataset.cmd === held || b.dataset.auto === latched));
 }
 
 function renderCar(cmd) {
@@ -516,6 +545,23 @@ function renderExtras(lights, horn) {
   $(".car .waves").classList.toggle("on", !!horn);
 }
 
+function renderSensors(s) {
+  $("#sensors").classList.toggle("off", !s);
+  $("#sensorsNote").textContent = s ? "Live from the Uno's USB cable"
+    : "Plug the Uno into this laptop by USB to see live readings (the HC-05 only sends to the car)";
+  const set = (id, text, level) => {
+    const li = $(id);
+    li.querySelector("strong").textContent = text;
+    li.className = level || "";
+  };
+  if (!s) { for (const id of ["#sDist", "#sIrL", "#sIrR", "#sCar"]) set(id, "—"); return; }
+  const d = s.distance_cm;
+  set("#sDist", d >= 400 ? "Clear" : `${d} cm`, d < 15 ? "alert" : d < 40 ? "warn" : "");
+  set("#sIrL", s.ir_left ? "Blocked" : "Clear", s.ir_left ? "warn" : "");
+  set("#sIrR", s.ir_right ? "Blocked" : "Clear", s.ir_right ? "warn" : "");
+  set("#sCar", s.braking ? "Braking" : NAMES[s.cmd] || s.cmd, s.braking ? "alert" : "");
+}
+
 async function pollStatus() {
   const sending = $("#sending");
   let cmd = null;
@@ -531,6 +577,7 @@ async function pollStatus() {
     $("#linkBtn").textContent = s.state === "disconnected" ? "Connect" : "Disconnect";
     if (s.state === "connected") cmd = s.command;
     renderExtras(s.lights, s.horn && s.state === "connected");
+    renderSensors(s.sensors);
   } catch {
     linkState = "down";
     $("#pill").dataset.state = "down";
@@ -563,6 +610,8 @@ for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) hornBtn.a
 document.querySelectorAll(".seg [data-light]").forEach((b) =>
   b.addEventListener("click", () => post("/lights", b.dataset.light).then(pollStatus)));
 
+document.querySelectorAll("[data-auto]").forEach((b) =>
+  b.addEventListener("click", () => toggleAuto(b.dataset.auto)));
 document.querySelectorAll("[data-cmd]").forEach((b) => {
   const cmd = b.dataset.cmd;
   b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(cmd); });
@@ -573,6 +622,7 @@ document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (key === " " || key === "escape") { e.preventDefault(); stopAll(); return; }
   if (key === "h") { if (!e.repeat) setHorn(true); return; }
+  if (key in AUTO_KEYS) { e.preventDefault(); if (!e.repeat) toggleAuto(AUTO_KEYS[key]); return; }
   if (!(key in KEYS)) return;  // the page has no text fields, so keys always drive
   e.preventDefault();
   if (!e.repeat) press(KEYS[key]);
