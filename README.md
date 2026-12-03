@@ -7,8 +7,8 @@ Perception and decision software for Team V's Self-Driving Cars project:
 - **P16** AI-based Collision Avoidance
 - **P17** Traffic Light Detection
 
-Right now it runs on a laptop webcam, so the AI side can be shown before the car is built. The same
-pipeline later runs on the car's Raspberry Pi 4.
+A phone on the car streams video to a laptop, which runs the models and sends one command letter per
+frame over Bluetooth to the car's Arduino Uno. It also runs on a plain laptop webcam with no car.
 
 ## Run it
 
@@ -40,6 +40,7 @@ The phone on the car is the camera, the laptop runs the model, and each frame's 
 car's Arduino over the HC-05 as one letter (`G` go, `S` slow, `X` stop, `L`/`R` turn). The Arduino
 firmware is `firmware/car/car.ino`; the wiring is at the top of that file. The Arduino keeps its own
 ultrasonic brake, IR swerve and a 500 ms link-loss stop, so the car is safe even if the laptop isn't.
+If the Uno's USB upload is dead, flash it from a Raspberry Pi instead: [firmware/pi/README.md](firmware/pi/README.md).
 
 1. **Phone:** install *IP Webcam* (Android), set the video resolution to 640×480, start the server,
    and put the phone and laptop on the same WiFi or hotspot. The app shows the address, e.g.
@@ -169,7 +170,7 @@ Record a backup the day before (`r`, or `--record`). If the live demo misbehaves
   your own crops (`l`) and retrain before relying on it. The spec wants ~400 per colour.
 - YOLOv8n and YOLOv8n-pose are the stock COCO models. P07 fine-tuning on your own test figures is
   still to do.
-- Ultralytics YOLO is AGPL-3.0, which is fine for coursework in a private repo.
+- Ultralytics YOLO is AGPL-3.0: reusing this code beyond coursework means following its terms.
 
 ## Training the P17 light classifier
 
